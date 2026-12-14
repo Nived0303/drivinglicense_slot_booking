@@ -7,6 +7,7 @@ const esc = x => String(x ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt
 
 let meta = null;
 let records = [];
+let displayedRecords = [];
 let isAdmin = false;
 let editingId = null;
 let lastCentreDirectory = null;
@@ -873,6 +874,7 @@ function info(html) {
 }
 
 function renderRows(list) {
+  displayedRecords = list;
   $('rows').innerHTML = list.map(a => `
     <tr>
       <td>#${a.id}</td>
@@ -892,6 +894,42 @@ function renderRows(list) {
     </tr>
   `).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:30px;">No applicant records found.</td></tr>';
 }
+
+function csvCell(value) {
+  let text = String(value ?? '');
+  if (/^[\t\r\n ]*[=+\-@]/.test(text)) text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+$('exportCsvBtn').onclick = () => {
+  if (!displayedRecords.length) return toast('There are no applicant records to export.');
+
+  const columns = [
+    ['ID', 'id'],
+    ['Applicant', 'name'],
+    ['Phone', 'phone'],
+    ['Licence', 'licenseType'],
+    ['RTO Centre', 'rto'],
+    ['Test Date', 'date'],
+    ['Slot', 'time'],
+    ['Status', 'status']
+  ];
+  const rows = [
+    columns.map(([label]) => csvCell(label)).join(','),
+    ...displayedRecords.map(applicant =>
+      columns.map(([, key]) => csvCell(applicant[key])).join(',')
+    )
+  ];
+  const csv = '\uFEFF' + rows.join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'driveslot-applicants-' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
 
 $('rows').addEventListener('click', e => {
   const b = e.target.closest('button[data-act]');

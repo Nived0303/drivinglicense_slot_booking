@@ -75,6 +75,7 @@ Demo accounts:
 - Nearby Centre Finder — graph (adjacency list) + BFS traversal
 - Search — binary search for Applicant Name (sorted exact lookup), linear search for Booking ID / Phone
 - Sorting — merge sort
+- Admin Applicant Directory — export the currently displayed records as a CSV file
 - Waitlist Slot Assignment — greedy technique (nearest available allowed slot)
 
 ## Security & Data Privacy (Applicant Booking Isolation)
