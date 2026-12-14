@@ -1124,6 +1124,301 @@ header {
   align-self: flex-start;
 }
 
+/* Real-World RTO Binary Tree Hierarchy (Org-Chart Style) */
+.rto-tree-wrap {
+  width: 100%;
+  overflow-x: auto;
+  padding: 12px 4px 8px;
+}
+
+.rto-org-tree,
+.rto-org-tree ul {
+  display: flex;
+  justify-content: center;
+  padding-top: 22px;
+  padding-left: 0;
+  margin: 0;
+  position: relative;
+  list-style: none;
+}
+
+.rto-org-tree {
+  padding-top: 0;
+}
+
+.rto-org-tree li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  padding: 22px 10px 0 10px;
+}
+
+.rto-org-tree > li {
+  padding-top: 0;
+}
+
+/* Horizontal + vertical connector lines */
+.rto-org-tree li::before,
+.rto-org-tree li::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 50%;
+  width: 50%;
+  height: 22px;
+  border-top: 2px solid #cbd5e1;
+}
+
+.rto-org-tree li::after {
+  right: auto;
+  left: 50%;
+  border-left: 2px solid #cbd5e1;
+}
+
+.rto-org-tree li:only-child::before,
+.rto-org-tree li:only-child::after,
+.rto-org-tree > li::before,
+.rto-org-tree > li::after {
+  display: none;
+}
+
+.rto-org-tree li:first-child::before,
+.rto-org-tree li:last-child::after {
+  border: 0 none;
+}
+
+.rto-org-tree li:last-child::before {
+  border-right: 2px solid #cbd5e1;
+  border-radius: 0 8px 0 0;
+}
+
+.rto-org-tree li:first-child::after {
+  border-radius: 8px 0 0 0;
+}
+
+/* Downward line from parent node to children bar */
+.rto-org-tree ul::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 22px;
+  border-left: 2px solid #cbd5e1;
+}
+
+/* Real-World RTO Node Card */
+.rto-tree-node {
+  min-width: 195px;
+  max-width: 225px;
+  background: #ffffff;
+  border: 1.5px solid var(--border-light);
+  border-top: 3px solid #6366f1;
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  position: relative;
+}
+
+.rto-tree-node:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--primary);
+}
+
+.rto-tree-node.hq {
+  background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%);
+  border-color: #93c5fd;
+  border-top: 4px solid var(--primary);
+  min-width: 235px;
+}
+
+.rto-tree-node.active-node {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
+.rto-node-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.rto-order-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.rto-node-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-main);
+  margin-bottom: 2px;
+}
+
+.rto-node-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.rto-node-stats {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.rto-stat-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.rto-stat-pill.confirmed {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.rto-stat-pill.waiting {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.rto-order-trail {
+  margin-top: 14px;
+  padding: 10px 14px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  color: var(--text-main);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Real-World RTO Network Graph Map */
+.rto-graph-layout {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 16px;
+  align-items: stretch;
+  margin-top: 10px;
+}
+
+.rto-graph-canvas {
+  background: radial-gradient(circle at 35% 45%, #f8fafc 0%, #f1f5f9 100%);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.rto-graph-svg {
+  width: 100%;
+  height: 270px;
+  display: block;
+}
+
+.rto-graph-node-group {
+  cursor: pointer;
+}
+
+.rto-graph-node-group:hover rect.node-box {
+  stroke: #2563eb;
+  stroke-width: 2.5;
+}
+
+.rto-graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--text-muted);
+  padding-top: 8px;
+  border-top: 1px solid var(--border-light);
+  margin-top: 6px;
+}
+
+.rto-graph-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.rto-legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.rto-adj-panel {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rto-adj-row {
+  background: #ffffff;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  padding: 9px 10px;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.rto-adj-row:hover,
+.rto-adj-row.active {
+  border-color: var(--primary);
+  background: #eff6ff;
+}
+
+.rto-adj-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+}
+
+.rto-adj-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+@media (max-width: 960px) {
+  .rto-graph-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Clean Empty State Message */
 .telemetry-empty-state {
   padding: 30px 20px;

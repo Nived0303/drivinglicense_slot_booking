@@ -16,7 +16,7 @@ class Database {
     private static final String DB_PORT = "3306";
     private static final String DB_NAME = "driving_license_db";
     private static final String DB_USER = "root";
-    private static final String DB_PASSWORD = "Abhishekt@2006";
+    private static final String DB_PASSWORD = "nived859043";
 
     private static final String SERVER_URL =
             "jdbc:mysql://" + DB_HOST + ":" + DB_PORT

@@ -1,16 +1,16 @@
 import java.util.*;
 
-/** Evaluates an infix arithmetic expression with two stacks (operators + values) via postfix conversion. */
+/** Evaluates a simple infix arithmetic expression using our LinkedStack (infix -> postfix -> value). */
 class ExpressionEvaluator {
     static class Result { List<String> postfix = new ArrayList<>(); double value; }
 
     static Result evaluate(String expr) {
-        if (expr == null || expr.isBlank()) throw new IllegalArgumentException("Enter an expression, e.g. (8 + 2) * 3 - 4");
+        if (expr == null || expr.isBlank()) throw new IllegalArgumentException("Enter an expression, e.g. (300 + 50) * 2");
         List<String> tokens = tokenize(expr);
         Result r = new Result();
 
-        // 1. infix -> postfix using an operator stack
-        Deque<String> ops = new ArrayDeque<>();
+        // 1. Infix -> Postfix using LinkedStack
+        LinkedStack<String> ops = new LinkedStack<>();
         for (String t : tokens) {
             if (isNumber(t)) r.postfix.add(t);
             else if (t.equals("(")) ops.push(t);
@@ -29,8 +29,8 @@ class ExpressionEvaluator {
             r.postfix.add(o);
         }
 
-        // 2. evaluate postfix using a value stack
-        Deque<Double> st = new ArrayDeque<>();
+        // 2. Evaluate Postfix using LinkedStack
+        LinkedStack<Double> st = new LinkedStack<>();
         for (String t : r.postfix) {
             if (isNumber(t)) { st.push(Double.parseDouble(t)); continue; }
             if (st.size() < 2) throw new IllegalArgumentException("Invalid expression.");

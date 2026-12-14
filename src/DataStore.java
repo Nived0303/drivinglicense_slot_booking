@@ -217,11 +217,15 @@ class DataStore {
 
     // ------------------------------------------------------------------ booking logic
     synchronized BookingResult book(Map<String, Object> p) {
-        return book(p, "");
+        return book(p, "", false);
     }
 
-    /** Book a slot for a new applicant (name/phone given) or an existing one (id given). */
     synchronized BookingResult book(Map<String, Object> p, String currentUser) {
+        return book(p, currentUser, false);
+    }
+
+    /** Book a slot for a new applicant (name/phone given) or an existing one (id given). Max 1 active booking per applicant. */
+    synchronized BookingResult book(Map<String, Object> p, String currentUser, boolean isAdmin) {
         String idText = Json.str(p, "id");
         Applicant a = null;
         if (!idText.isEmpty()) {
@@ -239,10 +243,13 @@ class DataStore {
         if (lic.isEmpty()) lic = LICENSES.get(0);
         checkName(name); checkPhone(phone); checkLicense(lic); checkRto(rto); checkFutureDate(date); checkTime(time);
 
-        for (Applicant o : records.toList())
-            if ((a == null || o.id != a.id) && o.isActive() && o.phone.equals(phone)
-                    && o.rto.equals(rto) && o.date.equals(date) && o.time.equals(time))
-                throw new ApiException(409, "This phone number already has a booking for that slot (applicant #" + o.id + ").");
+        for (Applicant o : records.toList()) {
+            if ((a != null && o.id == a.id) || !o.isActive()) continue;
+            if (!isAdmin && currentUser != null && !currentUser.isBlank() && isOwner(o, currentUser))
+                throw new ApiException(409, "You already have an active booking (DL-" + o.id + "). Only 1 active slot booking is allowed per applicant. Cancel your existing booking first.");
+            if (o.phone.equals(phone))
+                throw new ApiException(409, "This phone number already has an active booking (DL-" + o.id + "). Only 1 active slot booking is allowed per applicant.");
+        }
 
         String username = (currentUser != null && !currentUser.isBlank()) ? currentUser : Json.str(p, "username");
         if (a == null) {
@@ -262,7 +269,7 @@ class DataStore {
             a.status = "WAITING"; a.queueSeq = seq++;
             waiting.enqueue(a.id);
             log("Added #" + a.id + " to the waiting queue for " + rto + " " + date + " " + time);
-            r = new BookingResult("WAITING", "Selected slot is full. Applicant #" + a.id + " added to the FIFO waiting queue (position "
+            r = new BookingResult("WAITING", "Selected slot is full. Applicant #" + a.id + " added to the waiting list (position "
                     + waiting.size() + " overall).");
             r.suggestions = Algorithms.suggest(this, rto, date, time, lic);
         }
@@ -284,7 +291,7 @@ class DataStore {
         if (freedSeat) {
             r.promoted = promote(a.rto, a.date, a.time);
             if (!r.promoted.isEmpty()) r.message = "Booking cancelled. " + r.promoted.size()
-                    + " waiting applicant(s) promoted from the queue (first in, first out).";
+                    + " waiting applicant(s) automatically confirmed from the waiting list.";
         }
         save();
         return r;

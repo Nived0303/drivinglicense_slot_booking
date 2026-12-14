@@ -66,24 +66,16 @@ Demo accounts:
 - Applicant: `applicant / applicant123`
 
 ## DSA modules
-- Applicant Register — linked list
-- Recent Activity — stack
-- Appointment Processing — queue
-- Applicant ID Directory — BST
-- Nearby Centre Search — BFS
-- Verification Route Explorer — DFS
-- Smart Slot Finder — min-heap / priority queue
-- Search — linear, binary and Trie
-- Sorting — merge and insertion sort
-- Smart Scheduling — greedy, dynamic programming and backtracking
-
-## Advanced Smart Service Lab
-1. Document Readiness Check
-2. Fair Slot Score
-3. Live Waiting-Time Estimate
-4. Demand Pulse
-5. Automatic Queue Recovery
-6. Digital Slot Pass & Active Bookings
+- Applicant Register — linked list (insert, delete, traverse)
+- Recent Activity — stack (linked list)
+- Service Fee Calculator — stack (simple expression handling)
+- Waiting List — queue (linked list)
+- RTO Centre Directory — binary tree (preorder, inorder, postorder traversals)
+- Digital Pass & ID Access — binary search tree (BST)
+- Nearby Centre Finder — graph (adjacency list) + BFS traversal
+- Search — binary search for Applicant Name (sorted exact lookup), linear search for Booking ID / Phone
+- Sorting — merge sort
+- Waitlist Slot Assignment — greedy technique (nearest available allowed slot)
 
 ## Security & Data Privacy (Applicant Booking Isolation)
 - **Role-Based Access Control (RBAC):**

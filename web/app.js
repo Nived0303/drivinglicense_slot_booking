@@ -1,6 +1,5 @@
 /* ==========================================================================
-   DriveSlot Enterprise — Application Controller
-   Modern Government-Fintech Hybrid Experience
+   DriveSlot — Clean Application Controller
    ========================================================================== */
 
 const $ = id => document.getElementById(id);
@@ -10,10 +9,7 @@ let meta = null;
 let records = [];
 let isAdmin = false;
 let editingId = null;
-let lastBacktrack = null;
-let currentRole = null;
-let simQuizAnswers = {1: false, 2: false, 3: false};
-let simCounterTokenNum = 1001;
+let lastCentreDirectory = null;
 
 /* ---------------- API Helper ---------------- */
 async function api(url, opt = {}) {
@@ -67,7 +63,7 @@ function setServer(on) {
   const s = $('serverState');
   if (!s) return;
   s.classList.toggle('off', !on);
-  s.querySelector('span:last-child').textContent = on ? 'Live System Online' : 'System Offline';
+  s.querySelector('span:last-child').textContent = on ? 'System Online' : 'System Offline';
 }
 
 let toastTimer;
@@ -86,7 +82,7 @@ function say(el, text, cls) {
   el.className = 'msg ' + (cls || '');
 }
 
-/* ---------------- 1-Click Demo Login ---------------- */
+/* ---------------- Login / Registration / Logout ---------------- */
 $('demoApplicant').onclick = () => {
   $('username').value = 'applicant';
   $('password').value = 'applicant123';
@@ -99,7 +95,6 @@ $('demoAdmin').onclick = () => {
   $('signInBtn').click();
 };
 
-/* ---------------- Login / Registration / Logout ---------------- */
 $('showRegister').onclick = () => {
   $('loginForm').classList.add('hidden');
   $('registerForm').classList.remove('hidden');
@@ -124,7 +119,7 @@ $('registerForm').addEventListener('submit', async e => {
     $('password').value = '';
     $('regUsername').value = '';
     $('regPassword').value = '';
-    setTimeout(() => { $('cancelRegister').click(); }, 700);
+    setTimeout(() => $('cancelRegister').click(), 700);
   } catch (err) {
     say($('registerMsg'), err.message, 'err');
   }
@@ -146,78 +141,51 @@ $('loginForm').addEventListener('submit', async e => {
   }
 });
 
-$('logout').onclick = () => {
+$('logout').onclick = $('switchRoleBtn').onclick = () => {
   sessionStorage.clear();
   location.reload();
 };
 
-$('switchRoleBtn').onclick = () => {
-  sessionStorage.clear();
-  location.reload();
-};
-
-/* ---------------- Application Initialization ---------------- */
+/* ---------------- App Initialization ---------------- */
 async function startApp() {
   meta = await api('/api/meta');
-  currentRole = sessionStorage.role;
-  isAdmin = currentRole === 'ADMIN';
+  isAdmin = sessionStorage.role === 'ADMIN';
 
   $('login').classList.add('hidden');
   $('app').classList.remove('hidden');
 
   $('who').textContent = sessionStorage.user;
-  const roleBadge = $('roleBadge');
-  roleBadge.textContent = isAdmin ? 'System Administrator' : 'Verified Applicant';
-  roleBadge.className = 'role-pill ' + (isAdmin ? 'admin' : 'applicant');
+  $('roleBadge').textContent = isAdmin ? 'Administrator' : 'Applicant';
+  $('roleBadge').className = 'role-pill ' + (isAdmin ? 'admin' : 'applicant');
   $('avatar').textContent = sessionStorage.user[0].toUpperCase();
   $('avatar').className = 'avatar-badge ' + (isAdmin ? 'admin-avatar' : '');
 
-  // Role separation for navigation
-  if (isAdmin) {
-    $('applicantNavGroup').classList.add('hidden');
-    $('adminNavGroup').classList.remove('hidden');
-  } else {
-    $('adminNavGroup').classList.add('hidden');
-    $('applicantNavGroup').classList.remove('hidden');
-  }
+  $('applicantNavGroup').classList.toggle('hidden', isAdmin);
+  $('adminNavGroup').classList.toggle('hidden', !isAdmin);
 
-  // Populate metadata selects
   fillSelect($('rto'), meta.rtoCentres);
   fillSelect($('license'), meta.licenseTypes);
   fillSelect($('time'), meta.slots);
+  fillSelect($('recRto'), meta.rtoCentres);
+  fillSelect($('recLicense'), meta.licenseTypes);
+  fillSelect($('recTime'), meta.slots);
   fillSelect($('eLicense'), meta.licenseTypes);
-  fillSelect($('radarRtoSelect'), meta.rtoCentres);
-  fillSelect($('mgmtRtoSelect'), meta.rtoCentres);
   fillSelect($('algoRto'), meta.rtoCentres);
-  fillSelect($('crowdRto'), meta.rtoCentres);
-  fillSelect($('bfsStart'), meta.rtoCentres);
-  fillSelect($('dfsStart'), meta.rtoCentres);
-  fillSelect($('heapRto'), meta.rtoCentres);
+  fillSelect($('mgmtRtoSelect'), meta.rtoCentres);
+  fillSelect($('routeBfsStart'), meta.rtoCentres);
 
-  // Set date bounds
   const tomorrow = addDays(meta.today, 1);
   $('date').min = meta.today;
   $('date').value = tomorrow;
-  $('radarDateSelect').min = meta.today;
-  $('radarDateSelect').value = tomorrow;
+  $('recDate').min = meta.today;
+  $('recDate').value = tomorrow;
+  $('algoDate').value = tomorrow;
   $('mgmtDateSelect').min = meta.today;
   $('mgmtDateSelect').value = tomorrow;
-  $('algoDate').value = tomorrow;
-  $('crowdDate').min = meta.today;
-  $('crowdDate').value = tomorrow;
-  $('heapDate').min = meta.today;
-  $('heapDate').value = tomorrow;
 
-  $('capBadge').textContent = 'Standard Capacity: ' + meta.capacity + ' / slot';
+  $('capBadge').textContent = 'Capacity: ' + meta.capacity + ' / slot';
 
-  // Default page per role
-  if (isAdmin) {
-    showPage('dashboard');
-  } else {
-    showPage('booking');
-  }
-
-  initReadinessSim();
+  showPage(isAdmin ? 'dashboard' : 'booking');
 }
 
 function fillSelect(sel, items) {
@@ -234,30 +202,20 @@ function addDays(iso, n) {
 /* ---------------- Navigation ---------------- */
 const pageTitles = {
   booking: 'Book a Driving Test',
-  passport: 'Digital Slot Passes & Active Bookings',
-  slotRadar: 'Smart Slot Radar & Congestion Heatmap',
-  readiness: 'Interactive Pre-Test Readiness Simulator',
-  tokenRadar: 'Live Virtual Token Radar & Queue Tracker',
-  dashboard: 'Executive Operations Overview',
-  slotMgmt: 'RTO Slot & Quota Management',
-  records: 'Applicant Directory & Appointments',
-  dsa: 'System Operations & Telemetry Center',
-  algorithms: 'Smart Appointment Scheduling & Recovery',
-  smart: 'Smart Service & Demand Analytics Lab'
+  recommend: 'Smart Slot Finder',
+  passport: 'My Bookings & Digital Pass',
+  dashboard: 'Operations Overview',
+  records: 'Applicant Directory',
+  centres: 'RTO Centres & Tools'
 };
 
 const pageEyebrows = {
   booking: 'APPLICANT SELF-SERVICE',
-  passport: 'VERIFIED CREDENTIALS',
-  slotRadar: 'INNOVATIVE FEATURE #1',
-  readiness: 'INNOVATIVE FEATURE #2',
-  tokenRadar: 'INNOVATIVE FEATURE #3',
-  dashboard: 'ADMINISTRATION & METRICS',
-  slotMgmt: 'SLOT ALLOCATION & QUOTAS',
-  records: 'RECORDS DATABASE',
-  dsa: 'ENTERPRISE TELEMETRY',
-  algorithms: 'SMART ALLOCATION & OPTIMIZATION ENGINE',
-  smart: 'ANALYTICS & HEURISTICS'
+  recommend: 'SMART RECOMMENDATIONS',
+  passport: 'MY APPOINTMENTS',
+  dashboard: 'ADMINISTRATION',
+  records: 'APPLICANT RECORDS',
+  centres: 'CENTRE MANAGEMENT'
 };
 
 document.querySelectorAll('.nav-item').forEach(b => {
@@ -274,32 +232,23 @@ function showPage(p) {
     x.classList.toggle('active', x.dataset.page === p);
   });
 
-  $('pageTitle').textContent = pageTitles[p] || 'DriveSlot Enterprise';
-  $('sectionEyebrow').textContent = pageEyebrows[p] || 'OFFICIAL RTO APPOINTMENT PORTAL';
+  $('pageTitle').textContent = pageTitles[p] || 'DriveSlot Portal';
+  $('sectionEyebrow').textContent = pageEyebrows[p] || 'OFFICIAL RTO PORTAL';
 
   const loaders = {
-    dashboard: loadDashboard,
-    slotMgmt: loadSlotMgmt,
     booking: loadBookingPage,
+    recommend: loadRecommendations,
     passport: loadPassport,
-    slotRadar: loadRadarPage,
-    readiness: () => {},
-    tokenRadar: loadTokenRadarPage,
+    dashboard: loadDashboard,
     records: loadRecords,
-    dsa: loadTelemetry,
-    algorithms: initAlgoPage,
-    smart: loadSmart
+    centres: loadCentresPage
   };
-
   if (loaders[p]) loaders[p]().catch(err => toast(err.message));
 }
 
 /* =========================================================================
-   PAGE: APPLICANT BOOKING FLOW
+   APPLICANT PAGE 1: BOOK TEST SLOT
    ========================================================================= */
-let slotsData = [];
-
-// Vehicle Card selector
 document.querySelectorAll('.vehicle-card').forEach(card => {
   card.onclick = () => {
     document.querySelectorAll('.vehicle-card').forEach(c => c.classList.remove('active'));
@@ -311,9 +260,26 @@ document.querySelectorAll('.vehicle-card').forEach(card => {
 });
 
 async function loadBookingPage() {
-  $('sumRto').textContent = $('rto').value || 'Bengaluru Central RTO';
+  $('sumRto').textContent = $('rto').value || meta.rtoCentres[0];
   $('sumDate').textContent = $('date').value;
+  await checkExistingBooking();
   await loadBookingSlots();
+}
+
+async function checkExistingBooking(keepMsg = false) {
+  if (isAdmin) return;
+  try {
+    const mine = await api('/api/applicants');
+    const active = mine.find(a => a.status === 'CONFIRMED' || a.status === 'WAITING');
+    if (active) {
+      $('bookBtn').disabled = true;
+      if (!keepMsg) say($('bookMsg'), `You already have an active booking (DL-${active.id} · ${active.rto} on ${active.date} at ${active.time}). Only 1 active booking is allowed per applicant — cancel it in "My Bookings & Pass" to book a new slot.`, 'warn');
+    } else {
+      $('bookBtn').disabled = false;
+    }
+  } catch (e) {
+    // ignore
+  }
 }
 
 async function loadBookingSlots() {
@@ -322,15 +288,14 @@ async function loadBookingSlots() {
   $('sumDate').textContent = $('date').value;
   $('sumCategory').textContent = $('license').value;
 
+  let slotsData = [];
   try {
     slotsData = await api('/api/slots?rto=' + encodeURIComponent($('rto').value) + '&date=' + $('date').value);
   } catch (e) {
     slotsData = [];
   }
 
-  // Check transport license restriction
   const isTransport = $('license').value === 'Transport';
-
   $('slotGrid').innerHTML = slotsData.map(s => {
     const isFull = s.free === 0;
     const isSelected = s.time === $('time').value;
@@ -338,21 +303,17 @@ async function loadBookingSlots() {
     const isRestricted = isTransport && !isMorning;
 
     let tagHtml = '';
-    if (isRestricted) {
-      tagHtml = '<span class="slot-tag" style="background:#fee2e2;color:#b91c1c;">LMV/MCWG ONLY</span>';
-    } else if (isFull) {
-      tagHtml = '<span class="slot-tag waitlist">FULL · WAITLIST</span>';
-    } else if (s.free >= 2) {
-      tagHtml = '<span class="slot-tag optimal">⚡ BEST CHANCE</span>';
-    }
+    if (isRestricted) tagHtml = '<span class="slot-tag" style="background:#fee2e2;color:#b91c1c;">MORNING ONLY</span>';
+    else if (isFull) tagHtml = '<span class="slot-tag waitlist">FULL · WAITLIST</span>';
+    else if (s.free >= 2) tagHtml = '<span class="slot-tag optimal">AVAILABLE</span>';
 
     return `
-      <div class="slot-card ${isFull ? 'full' : ''} ${isSelected ? 'selected' : ''} ${isRestricted ? 'disabled' : ''}" 
+      <div class="slot-card ${isFull ? 'full' : ''} ${isSelected ? 'selected' : ''} ${isRestricted ? 'disabled' : ''}"
            data-time="${s.time}" style="${isRestricted ? 'opacity:0.5;pointer-events:none;' : ''}">
         ${tagHtml}
         <div class="slot-time">${s.time}</div>
         <div class="slot-availability">
-          ${isFull ? '● 0 Available (Queue Entry)' : `● ${s.free} Free (${s.booked}/${meta.capacity} booked)`}
+          ${isFull ? '● 0 Available (Waiting List)' : `● ${s.free} Free (${s.booked}/${meta.capacity} booked)`}
         </div>
       </div>
     `;
@@ -367,30 +328,14 @@ async function loadBookingSlots() {
   });
 }
 
-['rto', 'date'].forEach(id => {
-  $(id).addEventListener('change', loadBookingSlots);
-});
-
-$('recommendSlotBtn').onclick = async () => {
-  try {
-    const h = await api('/api/dsa/heap?rto=' + encodeURIComponent($('rto').value) + '&date=' + $('date').value);
-    if (h.slots && h.slots.length) {
-      const best = h.slots[0];
-      $('time').value = best.time;
-      $('sumTime').textContent = best.time + ' Session (Auto-Recommended)';
-      toast(`Recommended slot ${best.time} selected (${best.free} free seats).`);
-      loadBookingSlots();
-    }
-  } catch (e) {
-    toast(e.message);
-  }
-};
+['rto', 'date'].forEach(id => $(id).addEventListener('change', loadBookingSlots));
 
 $('clearBtn').onclick = () => {
   setTimeout(() => {
     $('date').value = addDays(meta.today, 1);
     say($('bookMsg'), '');
     $('suggest').innerHTML = '';
+    $('confirmationCard').classList.add('hidden');
     loadBookingSlots();
   }, 0);
 };
@@ -409,8 +354,7 @@ $('bookingForm').addEventListener('submit', async e => {
 
   try {
     const b = await post('/api/book', {
-      name,
-      phone,
+      name, phone,
       licenseType: $('license').value,
       rto: $('rto').value,
       date: $('date').value,
@@ -418,28 +362,24 @@ $('bookingForm').addEventListener('submit', async e => {
     });
 
     const isConfirmed = b.status === 'CONFIRMED';
-    say($('bookMsg'), `Applicant #${b.applicant.id}: ${b.message}`, isConfirmed ? 'ok' : 'warn');
+    say($('bookMsg'), `Booking #${b.applicant.id}: ${b.message}`, isConfirmed ? 'ok' : 'warn');
 
     if (isConfirmed) {
       const a = b.applicant;
       $('confirmationCard').classList.remove('hidden');
       $('confirmationCard').innerHTML = `
-        <div style="background:linear-gradient(135deg,#ecfdf5,#eff6ff);border:2px solid #a7f3d0;border-radius:var(--radius-lg);padding:24px;display:flex;align-items:center;justify-content:space-between;gap:20px;box-shadow:var(--shadow-md);">
-          <div style="display:flex;align-items:center;gap:16px;">
-            <div style="width:52px;height:52px;border-radius:50%;background:#10b981;color:white;display:grid;place-items:center;font-size:26px;font-weight:900;">✓</div>
-            <div>
-              <span class="eyebrow" style="color:#059669;">SLOT OFFICIALLY SECURED</span>
-              <h3 style="margin:2px 0 4px;font-size:20px;">Appointment Confirmed: DL-${a.id}</h3>
-              <p style="margin:0;color:var(--text-muted);font-size:13px;">${esc(a.name)} · ${esc(a.rto)} · <b>${esc(a.date)} at ${esc(a.time)}</b></p>
-            </div>
+        <div style="background:linear-gradient(135deg,#ecfdf5,#eff6ff);border:2px solid #a7f3d0;border-radius:var(--radius-lg);padding:20px;display:flex;align-items:center;justify-content:space-between;gap:16px;">
+          <div>
+            <span class="eyebrow" style="color:#059669;">BOOKING CONFIRMED</span>
+            <h3 style="margin:2px 0 4px;font-size:19px;">Booking ID: DL-${a.id}</h3>
+            <p style="margin:0;color:var(--text-muted);font-size:13px;">${esc(a.name)} · ${esc(a.rto)} · <b>${esc(a.date)} at ${esc(a.time)}</b></p>
           </div>
-          <div style="display:flex;gap:10px;">
-            <button class="btn btn-emerald" onclick="downloadConfirmation(${a.id})">Download Official Pass PDF</button>
-            <button class="btn btn-ghost" onclick="showPage('passport')">View Digital Pass</button>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-emerald btn-sm" onclick="downloadConfirmation(${a.id})">Download Pass PDF</button>
+            <button class="btn btn-ghost btn-sm" onclick="showPage('passport')">My Bookings</button>
           </div>
         </div>
       `;
-      $('liveUserToken').textContent = '#DL-' + a.id;
     } else {
       $('confirmationCard').classList.add('hidden');
     }
@@ -447,11 +387,11 @@ $('bookingForm').addEventListener('submit', async e => {
     if (b.suggestions && b.suggestions.length) {
       $('suggest').innerHTML = `
         <div style="margin-top:16px;padding:16px;background:var(--amber-soft);border:1px solid var(--amber-border);border-radius:var(--radius-md);">
-          <b style="color:#b45309;font-size:13px;">Alternative Free Available Sessions (Nearest Match &amp; Regional Centre Recommendations):</b>
+          <b style="color:#b45309;font-size:13px;">Other Available Slots Nearby:</b>
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
             ${b.suggestions.map((s, i) => `
               <button class="btn btn-ghost btn-sm" data-i="${i}" style="background:white;">
-                ${esc(s.rto)} · ${s.date} ${s.time} (${s.free} free · ${s.hops === 0 ? 'same centre' : s.hops + ' hop(s)'})
+                ${esc(s.rto)} · ${s.date} ${s.time} (${s.free} free · ${s.hops === 0 ? 'same centre' : s.hops + ' centre(s) away'})
               </button>
             `).join('')}
           </div>
@@ -463,22 +403,18 @@ $('bookingForm').addEventListener('submit', async e => {
     }
 
     loadBookingSlots();
+    await checkExistingBooking(true);
   } catch (err) {
     say($('bookMsg'), err.message, 'err');
+    $('bookBtn').disabled = false;
   }
-  $('bookBtn').disabled = false;
 });
 
 async function moveTo(applicant, s) {
   try {
     await post('/api/cancel', {id: applicant.id});
-    const b = await post('/api/book', {
-      id: applicant.id,
-      rto: s.rto,
-      date: s.date,
-      time: s.time
-    });
-    say($('bookMsg'), `Applicant #${applicant.id}: Reallocated to ${s.rto} at ${s.time}`, 'ok');
+    await post('/api/book', {id: applicant.id, rto: s.rto, date: s.date, time: s.time});
+    say($('bookMsg'), `Booking #${applicant.id}: Confirmed at ${s.rto} (${s.time}).`, 'ok');
     $('suggest').innerHTML = '';
     $('rto').value = s.rto;
     $('date').value = s.date;
@@ -490,363 +426,242 @@ async function moveTo(applicant, s) {
 }
 
 /* =========================================================================
-   PAGE: DIGITAL SLOT PASSPORT (Apple Wallet / Pass style)
+   APPLICANT PAGE 2: SMART SLOT RECOMMENDATION
+   ========================================================================= */
+async function loadRecommendations() {
+  const rto = $('recRto').value || meta.rtoCentres[0];
+  const date = $('recDate').value || addDays(meta.today, 1);
+  const time = $('recTime').value || meta.slots[0];
+  const license = $('recLicense').value || meta.licenseTypes[0];
+
+  const q = `?rto=${encodeURIComponent(rto)}&date=${encodeURIComponent(date)}&time=${encodeURIComponent(time)}&licenseType=${encodeURIComponent(license)}`;
+  const d = await api('/api/recommendations' + q);
+
+  if (!d.best) {
+    $('recBestCard').innerHTML = `
+      <div class="telemetry-empty-state">
+        <span class="empty-icon">📅</span>
+        <b>No Open Slots Found for ${esc(date)}</b>
+        <p>All allowed slots across Bengaluru RTO centres are currently full for ${esc(license)}. Try selecting another date.</p>
+      </div>
+    `;
+    $('recListTitle').textContent = '';
+    $('recGrid').innerHTML = '';
+    return;
+  }
+
+  const b = d.best;
+  const bestCrowdStyle = b.crowd === 'Low Crowd' ? 'background:#ecfdf5;color:#047857;' : b.crowd === 'Moderate' ? 'background:#fffbeb;color:#b45309;' : 'background:#fef2f2;color:#b91c1c;';
+  $('recBestCard').innerHTML = `
+    <div style="background:linear-gradient(135deg,#ecfdf5 0%,#eff6ff 100%);border:2px solid #34d399;border-radius:var(--radius-lg);padding:20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+          <span class="badge" style="background:#059669;color:white;">★ #1 RECOMMENDED SLOT</span>
+          <span class="badge" style="${bestCrowdStyle}">${esc(b.crowd)}</span>
+          <span class="badge" style="background:#dbeafe;color:#1e40af;">${b.score}% Match</span>
+        </div>
+        <h3 style="margin:2px 0 4px;font-size:20px;">${esc(b.rto)} · ${esc(b.date)} at ${esc(b.time)}</h3>
+        <p style="margin:0;font-size:13px;color:var(--text-muted);">${esc(b.reason)} · <b>${b.free} of ${b.capacity} seat(s) free</b></p>
+      </div>
+      <button class="btn btn-emerald" onclick="chooseRecommendedSlot('${esc(b.rto).replace(/'/g, "\\'")}','${b.date}','${b.time}','${esc(license)}')">
+        Select &amp; Book This Slot →
+      </button>
+    </div>
+  `;
+
+  $('recListTitle').textContent = `Top ${d.recommendations.length} Available Slots Across Connected Centres (${d.totalOpen} total open for ${license})`;
+  $('recGrid').innerHTML = d.recommendations.map((s, idx) => {
+    const pct = Math.round((s.booked / s.capacity) * 100);
+    const barCls = s.crowd === 'Low Crowd' ? 'low' : s.crowd === 'Moderate' ? 'medium' : 'high';
+    const crowdStyle = s.crowd === 'Low Crowd' ? 'background:#ecfdf5;color:#047857;' : s.crowd === 'Moderate' ? 'background:#fffbeb;color:#b45309;' : 'background:#fef2f2;color:#b91c1c;';
+    return `
+      <div class="panel" style="margin:0;display:flex;flex-direction:column;justify-content:space-between;gap:10px;${idx === 0 ? 'border-color:#34d399;' : ''}">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span class="badge" style="${crowdStyle}">${esc(s.crowd)}</span>
+            <b style="font-size:12px;color:var(--primary);">${s.score}% Match</b>
+          </div>
+          <div style="font-size:17px;font-weight:800;margin-bottom:2px;">${esc(s.time)} · ${esc(s.rto)}</div>
+          <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:8px;">${esc(s.reason)}</div>
+          <div class="congestion-meter-track" style="margin:6px 0;">
+            <div class="congestion-meter-fill ${barCls}" style="width:${Math.max(10, pct)}%"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);">
+            <span><b>${s.free} free</b> (${s.booked}/${s.capacity} booked)</span>
+            <span>${s.hops === 0 ? 'Same Centre' : s.hops + ' centre(s) away'}</span>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-sm" style="width:100%;"
+                onclick="chooseRecommendedSlot('${esc(s.rto).replace(/'/g, "\\'")}','${s.date}','${s.time}','${esc(license)}')">
+          Choose Slot →
+        </button>
+      </div>
+    `;
+  }).join('');
+}
+
+function chooseRecommendedSlot(rto, date, time, license) {
+  $('rto').value = rto;
+  $('date').value = date;
+  $('time').value = time;
+  $('license').value = license;
+  $('sumTime').textContent = time + ' Session';
+  document.querySelectorAll('.vehicle-card').forEach(c => {
+    c.classList.toggle('active', c.dataset.license === license);
+  });
+  showPage('booking');
+  toast(`Recommended slot selected: ${rto} on ${date} at ${time}.`);
+}
+
+$('recFindBtn').onclick = () => loadRecommendations().catch(e => toast(e.message));
+['recLicense', 'recRto', 'recDate', 'recTime'].forEach(id => {
+  $(id).addEventListener('change', () => loadRecommendations().catch(e => toast(e.message)));
+});
+
+/* =========================================================================
+   APPLICANT PAGE 3: MY BOOKINGS & DIGITAL PASS
    ========================================================================= */
 async function loadPassport() {
   const all = await api('/api/applicants');
-  let confirmed = all.filter(a => a.status === 'CONFIRMED');
-
-  // If applicant role, strictly show only their own bookings
-  if (!isAdmin && sessionStorage.user) {
-    const curUser = (sessionStorage.user || '').toLowerCase();
-    confirmed = confirmed.filter(a => {
-      if (a.username) {
-        if (a.username.toLowerCase() === curUser) return true;
-        if (curUser === 'applicant' && (a.username.toLowerCase() === 'abhishekt_2006' || a.id === 1001)) return true;
-        return false;
-      }
-      const cleanUser = curUser.replace(/[^a-z0-9]/g, '');
-      const cleanName = (a.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-      return cleanName.length > 0 && cleanUser.length > 0 && (cleanName.includes(cleanUser) || cleanUser.includes(cleanName.replace(/\s+/g, '')));
-    });
-  }
-
+  const active = all.filter(a => a.status === 'CONFIRMED' || a.status === 'WAITING');
   const list = $('passportList');
-  if (!confirmed.length) {
+
+  if (!active.length) {
     list.innerHTML = `
       <div class="telemetry-empty-state" style="grid-column:1/-1;">
         <span class="empty-icon">🎫</span>
-        <b>No Confirmed Passes Found</b>
-        <p>Book a test slot to generate an authorized Digital Slot Pass.</p>
-        <button class="btn btn-primary btn-sm" style="margin-top:14px;" onclick="showPage('booking')">Book Slot Now</button>
+        <b>No Active Bookings</b>
+        <p>Book a driving test slot to receive your official confirmation pass.</p>
+        <button class="btn btn-primary btn-sm" style="margin-top:12px;" onclick="showPage('booking')">Book Slot Now</button>
       </div>
     `;
     return;
   }
 
-  list.innerHTML = confirmed.map(a => `
+  list.innerHTML = active.map(a => `
     <div class="passport-card-gov">
       <div class="passport-gov-top">
         <div>
-          <span class="eyebrow" style="color:var(--primary);">DIGITAL APPOINTMENT PASS</span>
+          <span class="eyebrow" style="color:var(--primary);">${a.status === 'CONFIRMED' ? 'CONFIRMED BOOKING' : 'WAITING LIST'}</span>
           <h4 style="margin:2px 0 0;font-size:18px;">DL-${a.id}</h4>
         </div>
-        <div class="passport-security-seal">✓</div>
+        <span class="status ${a.status}">${a.status}</span>
       </div>
 
       <div class="passport-body-grid">
         <div class="info-cell"><span>Applicant Name</span><b>${esc(a.name)}</b></div>
         <div class="info-cell"><span>Licence Category</span><b>${esc(a.licenseType)}</b></div>
         <div class="info-cell"><span>RTO Centre</span><b>${esc(a.rto)}</b></div>
-        <div class="info-cell"><span>Test Date &amp; Time</span><b>${esc(a.date)} · ${esc(a.time)}</b></div>
+        <div class="info-cell"><span>Date &amp; Time</span><b>${esc(a.date)} · ${esc(a.time)}</b></div>
       </div>
 
-      <div style="background:var(--bg-subtle);padding:10px 14px;border-radius:var(--radius-sm);font-size:11px;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-        <span>Verification Code: <b>SEC-${(a.id * 73) % 9999}-${a.time.replace(':','')}</b></span>
-        <span class="badge" style="background:#ecfdf5;color:#059669;">VERIFIED</span>
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        ${a.status === 'CONFIRMED' ? `<button class="btn btn-primary btn-sm" style="flex:1;" onclick="downloadConfirmation(${a.id})">Download PDF Pass ↓</button>` : ''}
+        <button class="btn btn-danger btn-sm" onclick="cancelMyBooking(${a.id})">Cancel Booking</button>
       </div>
-
-      <button class="btn btn-primary" onclick="downloadConfirmation(${a.id})">
-        <span>Download Official PDF Pass</span> ↓
-      </button>
     </div>
   `).join('');
 }
 
-/* =========================================================================
-   INNOVATIVE IDEA 1: SMART SLOT RADAR & CONGESTION HEATMAP
-   ========================================================================= */
-async function loadRadarPage() {
-  const rto = $('radarRtoSelect').value || meta.rtoCentres[0];
-  const date = $('radarDateSelect').value || addDays(meta.today, 1);
-  const grid = $('radarHeatmapGrid');
-
+async function cancelMyBooking(id) {
+  if (!confirm('Cancel booking DL-' + id + '?')) return;
   try {
-    const slots = await api('/api/slots?rto=' + encodeURIComponent(rto) + '&date=' + date);
-    grid.innerHTML = slots.map(s => {
-      const pct = Math.round((s.booked / meta.capacity) * 100);
-      const isLow = pct <= 33;
-      const isMed = pct > 33 && pct <= 67;
-      const cls = isLow ? 'low' : isMed ? 'medium' : 'high';
-      const label = isLow ? 'Optimal Traffic' : isMed ? 'Moderate Load' : 'Peak Surge';
+    const j = await post('/api/cancel', {id});
+    toast(j.message);
+    await loadPassport();
+  } catch (err) {
+    toast(err.message);
+  }
+}
 
+/* =========================================================================
+   ADMIN PAGE 1: OPERATIONS OVERVIEW (Counts + Waitlist Auto-Assign + Activity)
+   ========================================================================= */
+let waitingItems = [];
+let selectedWaitingId = '';
+
+function renderWaitingLobby() {
+  const lobbyContainer = $('waitingLobbyContainer');
+  const lobbyBadge = $('lobbyStatusBadge');
+  if (waitingItems.length) {
+    lobbyBadge.textContent = waitingItems.length + ' Waiting';
+    lobbyContainer.innerHTML = waitingItems.map((q, i) => {
+      const isSelected = String(q.id) === String(selectedWaitingId);
       return `
-        <div class="radar-slot-card">
-          <div style="font-family:var(--font-heading);font-size:18px;font-weight:800;">${s.time}</div>
-          <div class="congestion-meter-track">
-            <div class="congestion-meter-fill ${cls}" style="width:${Math.max(10, pct)}%"></div>
+        <div class="waiting-lobby-item" onclick="selectWaitingApplicant(${q.id})"
+             style="cursor:pointer;${isSelected ? 'border:2px solid var(--primary);background:#eff6ff;' : ''}">
+          <div style="display:flex;align-items:center;">
+            <span class="waiting-rank">#${i + 1}</span>
+            <div>
+              <b>#${q.id} ${esc(q.name)}</b>
+              <div style="font-size:11px;color:var(--text-muted);">${esc(q.rto)} · ${q.date} at ${q.time}</div>
+            </div>
           </div>
-          <b style="font-size:12px;color:var(--text-main);">${s.free} Free</b>
-          <div style="font-size:11px;color:var(--text-muted);">${label}</div>
-          <button class="btn btn-ghost btn-sm" style="margin-top:10px;width:100%;font-size:11px;" 
-                  onclick="selectRadarSlot('${rto}','${date}','${s.time}')">
-            Select Slot
-          </button>
+          <span class="badge" style="${isSelected ? 'background:var(--primary);color:white;' : 'background:white;color:#b45309;'}">
+            ${isSelected ? '✓ SELECTED' : 'SELECT'}
+          </span>
         </div>
       `;
     }).join('');
-  } catch (e) {
-    grid.innerHTML = `<div class="msg err">${esc(e.message)}</div>`;
-  }
-}
-
-$('radarRefreshBtn').onclick = loadRadarPage;
-$('radarRtoSelect').onchange = $('radarDateSelect').onchange = loadRadarPage;
-
-function selectRadarSlot(rto, date, time) {
-  $('rto').value = rto;
-  $('date').value = date;
-  $('time').value = time;
-  showPage('booking');
-  loadBookingSlots();
-  toast(`Selected ${time} slot at ${rto}.`);
-}
-
-$('autoBookOptimalBtn').onclick = async () => {
-  const rto = $('radarRtoSelect').value;
-  const date = $('radarDateSelect').value;
-  try {
-    const h = await api('/api/dsa/heap?rto=' + encodeURIComponent(rto) + '&date=' + date);
-    if (h.slots && h.slots.length) {
-      const best = h.slots[0];
-      selectRadarSlot(rto, date, best.time);
-    }
-  } catch (e) {
-    toast(e.message);
-  }
-};
-
-/* =========================================================================
-   INNOVATIVE IDEA 2: INTERACTIVE PRE-TEST READINESS SIMULATOR
-   ========================================================================= */
-function initReadinessSim() {
-  document.querySelectorAll('.quiz-options').forEach(group => {
-    const qNum = group.dataset.q;
-    group.querySelectorAll('.quiz-option-btn').forEach(btn => {
-      btn.onclick = () => {
-        group.querySelectorAll('.quiz-option-btn').forEach(b => b.classList.remove('correct', 'wrong'));
-        const isCorrect = btn.dataset.correct === 'true';
-        btn.classList.add(isCorrect ? 'correct' : 'wrong');
-        simQuizAnswers[qNum] = isCorrect;
-        updateSimScore();
-      };
-    });
-  });
-
-  ['chkPhoto', 'chkId', 'chkAddress', 'chkReceipt', 'chkMedical'].forEach(id => {
-    $(id).addEventListener('change', updateSimScore);
-  });
-
-  updateSimScore();
-}
-
-$('resetSimBtn').onclick = () => {
-  $('chkPhoto').checked = true;
-  $('chkId').checked = true;
-  $('chkAddress').checked = true;
-  $('chkReceipt').checked = true;
-  $('chkMedical').checked = false;
-  document.querySelectorAll('.quiz-option-btn').forEach(b => b.classList.remove('correct', 'wrong'));
-  simQuizAnswers = {1: false, 2: false, 3: false};
-  updateSimScore();
-  toast('Readiness simulator reset.');
-};
-
-$('calcDocReadinessBtn').onclick = () => {
-  updateSimScore();
-  toast('Document compliance recalculated.');
-};
-
-function updateSimScore() {
-  let docScore = 0;
-  if ($('chkPhoto').checked) docScore += 20;
-  if ($('chkId').checked) docScore += 20;
-  if ($('chkAddress').checked) docScore += 20;
-  if ($('chkReceipt').checked) docScore += 20;
-  if ($('chkMedical').checked) docScore += 20;
-
-  let quizScore = 0;
-  if (simQuizAnswers[1]) quizScore += 33;
-  if (simQuizAnswers[2]) quizScore += 33;
-  if (simQuizAnswers[3]) quizScore += 34;
-
-  const total = Math.round((docScore * 0.5) + (quizScore * 0.5));
-  $('simScoreDisplay').textContent = total + '%';
-
-  const badge = $('docStatusBadge');
-  if (badge) {
-    badge.textContent = docScore >= 80 ? '✓ Documents Compliant' : '⚠ Action Needed';
-    badge.style.color = docScore >= 80 ? 'var(--emerald-hover)' : 'var(--rose)';
-  }
-
-  const label = $('simScoreLabel');
-  const note = $('simScoreNote');
-  if (total >= 85) {
-    label.textContent = 'EXPRESS READY · PASSED';
-    label.style.color = 'var(--emerald-hover)';
-    note.textContent = 'Highest readiness score. Ready for direct test track entry.';
-  } else if (total >= 60) {
-    label.textContent = 'MODERATE READINESS';
-    label.style.color = 'var(--amber)';
-    note.textContent = 'Good start. Ensure all road rules and physical originals are ready.';
   } else {
-    label.textContent = 'PREPARATION REQUIRED';
-    label.style.color = 'var(--rose)';
-    note.textContent = 'Check missing mandatory proofs and revise traffic signs before test.';
+    lobbyBadge.textContent = '0 Waiting';
+    lobbyContainer.innerHTML = `
+      <div class="telemetry-empty-state">
+        <span class="empty-icon">✓</span>
+        <b>Waiting List Empty</b>
+        <p>All applicants currently have confirmed test appointments.</p>
+      </div>
+    `;
   }
 }
 
-/* =========================================================================
-   INNOVATIVE IDEA 3: LIVE VIRTUAL QUEUE RADAR & TOKEN TRACKER
-   ========================================================================= */
-async function loadTokenRadarPage() {
-  // If applicant has a confirmed booking, load their ID
-  const all = await api('/api/applicants');
-  const confirmed = all.filter(a => a.status === 'CONFIRMED');
-  if (confirmed.length) {
-    $('liveUserToken').textContent = '#DL-' + confirmed[0].id;
-  } else {
-    $('liveUserToken').textContent = 'No Active Slot';
+function selectWaitingApplicant(id) {
+  selectedWaitingId = String(id);
+  $('algoApplicantSelect').value = selectedWaitingId;
+  const item = waitingItems.find(x => String(x.id) === selectedWaitingId);
+  if (item) {
+    $('algoRto').value = item.rto;
+    $('algoDate').value = item.date;
   }
+  renderWaitingLobby();
 }
 
-$('pingTokenBtn').onclick = () => {
-  toast('🔔 Virtual chime triggered: Attention token holder #DL-1002.');
-};
-
-$('callNextSimBtn').onclick = () => {
-  simCounterTokenNum += 1;
-  $('liveCounterToken').textContent = `Counter 2 → #DL-${simCounterTokenNum}`;
-  toast(`Counter 2 now serving Token #DL-${simCounterTokenNum}.`);
-};
-
-/* =========================================================================
-   PAGE: ADMIN OPERATIONS OVERVIEW & DASHBOARD
-   ========================================================================= */
 async function loadDashboard() {
-  const d = await api('/api/dashboard');
-  $('total').textContent = d.totalApplicants;
-  $('confirmed').textContent = d.confirmed;
-  $('waiting').textContent = d.waiting;
-  $('cancelled').textContent = d.cancelled;
+  const [dash, ops] = await Promise.all([api('/api/dashboard'), api('/api/dsa')]);
 
-  $('rtoList').innerHTML = d.perRto.map((r, i) => `
-    <div style="padding:12px 14px;border:1px solid var(--border-light);border-radius:var(--radius-md);display:flex;justify-content:space-between;align-items:center;background:white;">
-      <div>
-        <b style="font-size:13px;">${i + 1}. ${esc(r.rto)}</b>
-        <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Network Links: ${r.neighbours.map(esc).join(', ')}</div>
-      </div>
-      <span class="badge" style="background:var(--primary-soft);color:var(--primary);">
-        ${r.confirmed} Confirmed · ${r.waiting} Waiting
-      </span>
-    </div>
-  `).join('');
+  $('total').textContent = dash.totalApplicants;
+  $('confirmed').textContent = dash.confirmed;
+  $('waiting').textContent = dash.waiting;
+  $('cancelled').textContent = dash.cancelled;
 
-  $('recentActions').innerHTML = d.recentActions.length ? d.recentActions.map(a => `
-    <div style="padding:10px 12px;background:var(--bg-subtle);border-radius:var(--radius-sm);font-size:12px;display:flex;align-items:center;gap:8px;">
-      <span style="color:var(--primary);">●</span>
-      <span>${esc(a)}</span>
-    </div>
-  `).join('') : '<div style="color:var(--text-muted);font-size:12px;">No activity logged yet.</div>';
-}
-
-/* =========================================================================
-   PAGE: ADMIN SLOT & CAPACITY MANAGER
-   ========================================================================= */
-async function loadSlotMgmt() {
-  const rto = $('mgmtRtoSelect').value || meta.rtoCentres[0];
-  const date = $('mgmtDateSelect').value || addDays(meta.today, 1);
-  const grid = $('mgmtSlotGrid');
-
-  try {
-    const slots = await api('/api/slots?rto=' + encodeURIComponent(rto) + '&date=' + date);
-    const applicants = await api('/api/applicants');
-
-    grid.innerHTML = slots.map(s => {
-      const bookedInSlot = applicants.filter(a => a.status === 'CONFIRMED' && a.rto === rto && a.date === date && a.time === s.time);
-      const isFull = s.free === 0;
-
-      return `
-        <div class="panel" style="margin:0;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <b style="font-size:18px;">${s.time} Session</b>
-            <span class="badge" style="${isFull ? 'background:#fee2e2;color:#b91c1c;' : 'background:#ecfdf5;color:#059669;'}">
-              ${isFull ? 'CAPACITY FULL' : s.free + ' SEATS AVAILABLE'}
-            </span>
-          </div>
-
-          <div style="margin:10px 0;font-size:12px;color:var(--text-muted);">
-            Booked: <b>${s.booked} / ${meta.capacity}</b> seats
-          </div>
-
-          <div style="border-top:1px solid var(--border-light);padding-top:10px;margin-top:10px;">
-            <span style="font-size:11px;font-weight:700;color:var(--text-muted);display:block;margin-bottom:6px;">ASSIGNED APPLICANTS:</span>
-            ${bookedInSlot.length ? bookedInSlot.map(a => `
-              <div style="font-size:12px;padding:4px 0;display:flex;justify-content:space-between;">
-                <span>#${a.id} ${esc(a.name)}</span>
-                <small style="color:var(--text-muted);">${esc(a.licenseType)}</small>
-              </div>
-            `).join('') : '<div style="font-size:12px;color:var(--text-muted);font-style:italic;">No bookings in this slot.</div>'}
-          </div>
-        </div>
-      `;
-    }).join('');
-  } catch (e) {
-    grid.innerHTML = `<div class="msg err">${esc(e.message)}</div>`;
+  // Waiting List (backed by Linked Queue)
+  waitingItems = ops.queue.items || [];
+  const sel = $('algoApplicantSelect');
+  if (waitingItems.length) {
+    sel.innerHTML = waitingItems.map(q =>
+      `<option value="${q.id}">#${q.id} ${esc(q.name)} (${esc(q.rto)} · ${q.date} ${q.time})</option>`
+    ).join('') + `<option value="all">All Waiting Applicants (Selected Centre &amp; Date)</option>`;
+    if (!waitingItems.some(q => String(q.id) === String(selectedWaitingId)) && selectedWaitingId !== 'all') {
+      selectedWaitingId = String(waitingItems[0].id);
+    }
+    sel.value = selectedWaitingId;
+    const chosen = waitingItems.find(q => String(q.id) === String(selectedWaitingId)) || waitingItems[0];
+    $('algoRto').value = chosen.rto;
+    $('algoDate').value = chosen.date;
+  } else {
+    selectedWaitingId = 'all';
+    sel.innerHTML = `<option value="all">No Waiting Applicants</option>`;
   }
-}
+  renderWaitingLobby();
 
-$('mgmtRefreshBtn').onclick = loadSlotMgmt;
-$('mgmtRtoSelect').onchange = $('mgmtDateSelect').onchange = loadSlotMgmt;
-
-/* =========================================================================
-   REVAMPED SYSTEM OPERATIONS & TELEMETRY CENTER (Screenshot Replacement)
-   ========================================================================= */
-let isDsaModeActive = false;
-
-$('prodModeBtn').onclick = () => {
-  isDsaModeActive = false;
-  $('prodModeBtn').classList.add('active');
-  $('dsaModeBtn').classList.remove('active');
-  $('prodOpsView').classList.remove('hidden');
-  $('dsaArchitectureView').classList.add('hidden');
-};
-
-$('dsaModeBtn').onclick = () => {
-  isDsaModeActive = true;
-  $('dsaModeBtn').classList.add('active');
-  $('prodModeBtn').classList.remove('active');
-  $('dsaArchitectureView').classList.remove('hidden');
-  $('prodOpsView').classList.add('hidden');
-};
-
-function treeText(n) {
-  if (!n) return '(empty)';
-  const lines = [String(n.value)];
-  (function walk(node, prefix) {
-    const kids = [['L', node.left], ['R', node.right]].filter(k => k[1]);
-    kids.forEach((k, i) => {
-      const last = i === kids.length - 1;
-      lines.push(prefix + (last ? '└─ ' : '├─ ') + k[0] + ': ' + k[1].value);
-      walk(k[1], prefix + (last ? '   ' : '│  '));
-    });
-  })(n, '');
-  return lines.join('\n');
-}
-
-async function loadTelemetry() {
-  const d = await api('/api/dsa');
-
-  /* 1. Production View: Live Security Audit Trail (Replaces "Stack is empty") */
+  // Recent Activity Log (backed by Linked Stack)
   const auditContainer = $('auditStreamContainer');
-  if (d.stack.items && d.stack.items.length) {
-    auditContainer.innerHTML = d.stack.items.map(item => {
-      let badgeCls = 'system';
-      let badgeText = 'AUDIT';
+  if (ops.stack.items && ops.stack.items.length) {
+    auditContainer.innerHTML = ops.stack.items.map(item => {
+      let badgeCls = 'system', badgeText = 'UPDATE';
       if (item.toLowerCase().includes('confirmed')) { badgeCls = 'booking'; badgeText = 'CONFIRMED'; }
       else if (item.toLowerCase().includes('cancel')) { badgeCls = 'cancel'; badgeText = 'CANCELLED'; }
-      else if (item.toLowerCase().includes('promot')) { badgeCls = 'promote'; badgeText = 'PROMOTED'; }
-
+      else if (item.toLowerCase().includes('promot') || item.toLowerCase().includes('auto')) { badgeCls = 'promote'; badgeText = 'ASSIGNED'; }
       return `
         <div class="audit-stream-item">
           <span class="audit-badge ${badgeCls}">${badgeText}</span>
@@ -855,194 +670,201 @@ async function loadTelemetry() {
       `;
     }).join('');
   } else {
-    auditContainer.innerHTML = `
-      <div class="telemetry-empty-state">
-        <span class="empty-icon">🛡️</span>
-        <b>Audit Telemetry Active</b>
-        <p>All system states verified. Listening for real-time transactions.</p>
-      </div>
-    `;
+    auditContainer.innerHTML = `<div class="telemetry-empty-state"><b>No Recent Activity</b></div>`;
   }
 
-  /* 2. Production View: Real-Time Waiting Lobby (Replaces "Queue is empty") */
-  const lobbyContainer = $('waitingLobbyContainer');
-  const lobbyBadge = $('lobbyStatusBadge');
-  if (d.queue.items && d.queue.items.length) {
-    lobbyBadge.textContent = d.queue.size + ' Waiting';
-    lobbyContainer.innerHTML = d.queue.items.map((q, i) => `
-      <div class="waiting-lobby-item">
-        <div style="display:flex;align-items:center;">
-          <span class="waiting-rank">#${i + 1}</span>
-          <div>
-            <b>#${q.id} ${esc(q.name)}</b>
-            <div style="font-size:11px;color:var(--text-muted);">${esc(q.rto)} · ${q.date} at ${q.time}</div>
-          </div>
-        </div>
-        <span class="badge" style="background:white;color:#b45309;">WAITLIST</span>
-      </div>
-    `).join('');
-  } else {
-    lobbyBadge.textContent = 'Lobby Clear';
-    lobbyContainer.innerHTML = `
-      <div class="telemetry-empty-state">
-        <span class="empty-icon">✓</span>
-        <b>Dispatch Lobby Clear</b>
-        <p>Zero waitlist backlog. All applicant appointments assigned to confirmed slots.</p>
-      </div>
-    `;
-  }
-
-  /* 3. Production View: Applicant Pipeline (Replaces "HEAD -> NULL") */
-  const pipelineContainer = $('applicantPipelineContainer');
-  $('regCountBadge').textContent = d.linkedList.size + ' Registered';
-  if (d.linkedList.nodes && d.linkedList.nodes.length) {
-    pipelineContainer.innerHTML = d.linkedList.nodes.map(n => `
-      <div style="padding:8px 12px;background:var(--bg-subtle);border:1px solid var(--border-light);border-radius:var(--radius-sm);font-size:12px;display:inline-flex;align-items:center;gap:8px;">
-        <b>#${n.id}</b>
-        <span>${esc(n.name)}</span>
-        <span class="status ${n.status}" style="font-size:9px;padding:2px 6px;">${n.status}</span>
-      </div>
-    `).join('');
-  } else {
-    pipelineContainer.innerHTML = `
-      <div class="telemetry-empty-state" style="width:100%;">
-        <span class="empty-icon">📋</span>
-        <b>Registry Pipeline Initialized</b>
-        <p>No pending applicant registrations in memory cycle.</p>
-      </div>
-    `;
-  }
-
-  /* 4. Fee Calculation */
-  if (d.expression) {
-    $('exprProdOut').innerHTML = `Formula: <b>${d.expression.expression}</b> → Computed Service Fee: <b>₹ ${d.expression.result}</b>`;
-  }
-
-  /* 5. Route Navigator */
-  if (d.graph) {
-    $('routeProdOut').innerHTML = `Connected Centres: <b>${Object.keys(d.graph.adjacency).length} Regional Hubs</b>`;
-  }
-
-  /* DSA Architecture Mode bindings */
-  $('stSize').textContent = `(${d.stack.size} entries)`;
-  $('stack').textContent = d.stack.items.length ? d.stack.items.map((x, i) => (i === 0 ? 'TOP ▸ ' : '       ') + x).join('\n') : 'Stack is empty';
-
-  $('qSize').textContent = `(${d.queue.size} waiting)`;
-  $('queue').textContent = d.queue.items.length ? d.queue.items.map((x, i) => `${i === 0 ? 'FRONT ▸ ' : '         '}#${x.id} ${x.name} · ${x.rto} · ${x.date} ${x.time}`).join('\n') : 'Queue is empty';
-
-  $('llSize').textContent = `(${d.linkedList.size} nodes)`;
-  $('linkedList').innerHTML = d.linkedList.nodes.length
-    ? 'HEAD → ' + d.linkedList.nodes.map(n => `<span class="node" title="${esc(n.status)}">#${n.id} ${esc(n.name)}</span><span class="arrow">→</span>`).join('') + '<span class="null">NULL</span>'
-    : '<span class="null">HEAD → NULL (empty list)</span>';
-
-  $('btInfo').textContent = `(${d.binaryTree.size} nodes, height ${d.binaryTree.height})`;
-  $('btTree').textContent = treeText(d.binaryTree.tree);
-  $('btTrav').textContent = `Preorder:  ${d.binaryTree.preorder.join(', ')}\nInorder:   ${d.binaryTree.inorder.join(', ')}\nPostorder: ${d.binaryTree.postorder.join(', ')}`;
-
-  $('bstInfo').textContent = `(${d.bst.size} nodes, height ${d.bst.height})`;
-  $('bstTree').textContent = treeText(d.bst.tree);
-  $('bstTrav').textContent = `Preorder:  ${d.bst.preorder.join(', ') || '—'}\nInorder:   ${d.bst.inorder.join(', ') || '—'}\nPostorder: ${d.bst.postorder.join(', ') || '—'}`;
-
-  showGraph(d.graph);
-  if ($('dfsStart').value) $('dfsRun').click();
-  if (d.heap) {
-    $('heapOut').textContent = d.heap.slots.map((s, i) => `${i + 1}. ${s.time}  | ${s.booked} booked | ${s.free} free${i === 0 ? '  ← optimal' : ''}`).join('\n');
-  }
+  await runWaitlistMatcher();
 }
 
-$('dsaRun').onclick = () => loadTelemetry().catch(e => toast(e.message));
+let greedyData = null;
+let activeRowIdx = 0;
+let sandboxMode = false;
+let customSeats = null;
 
-function showGraph(g) {
-  $('adj').textContent = Object.entries(g.adjacency).map(([k, v]) => `${k}\n   → ${v.join(', ')}`).join('\n');
-  const dist = g.distance;
-  $('bfs').textContent = 'BFS from ' + (g.start || g.order[0]) + ':\n' + g.order.map(x => `${x}  (${dist[x]} hop${dist[x] === 1 ? '' : 's'})`).join('\n');
+function renderGreedyInteractive() {
+  if (!greedyData) return;
+  const steps = greedyData.steps || [];
+  const total = steps.length;
+
+  let slotsToShow = greedyData.slots;
+  let evalMap = null;
+
+  if (total === 0) {
+    $('algoDecisionBox').style.borderLeftColor = 'var(--text-muted)';
+    $('algoDecisionBox').innerHTML = `No applicants are currently on the waiting list for <b>${esc(greedyData.rto)}</b> on <b>${greedyData.date}</b>.`;
+  } else {
+    const idx = Math.min(activeRowIdx, total - 1);
+    const active = steps[idx];
+    slotsToShow = active.freeBefore;
+    evalMap = {};
+    (active.evaluated || []).forEach(ev => { evalMap[ev.time] = ev; });
+
+    $('algoDecisionBox').style.borderLeftColor = active.assigned ? '#10b981' : '#ef4444';
+    const seatChange = active.assigned
+      ? ` Free seats at <b>${active.assigned}</b> drop from <b>${evalMap[active.assigned].free} → ${evalMap[active.assigned].free - 1}</b>.`
+      : '';
+    $('algoDecisionBox').innerHTML = `<b>Decision for #${active.id} ${esc(active.name)} (${esc(active.licenseType)}, requested ${active.preferred}):</b> ${esc(active.reason)}${seatChange}`;
+  }
+
+  // Render 6-slot visual board
+  $('algoSlotBoard').innerHTML = slotsToShow.map((s, idx) => {
+    const ev = evalMap ? evalMap[s.time] : null;
+    let bg = '#ffffff', border = 'var(--border-light)', tag = s.free > 0 ? `${s.free} free` : 'Full', tagColor = s.free > 0 ? '#059669' : '#64748b';
+
+    if (ev) {
+      if (ev.status === 'CHOSEN') {
+        bg = '#ecfdf5'; border = '#10b981';
+        tag = ev.distance === 0 ? '✓ Picked (Exact)' : `✓ Picked (${ev.distance} away)`;
+        tagColor = '#047857';
+      } else if (ev.status === 'ELIGIBLE') {
+        bg = '#eff6ff'; border = '#93c5fd';
+        tag = `Open (${ev.distance} away)`;
+        tagColor = '#1d4ed8';
+      } else if (ev.status === 'RESTRICTED') {
+        bg = '#fef2f2'; border = '#fca5a5';
+        tag = 'Morning Only';
+        tagColor = '#b91c1c';
+      } else {
+        bg = '#f8fafc'; border = '#e2e8f0';
+        tag = 'Full (0 free)';
+        tagColor = '#94a3b8';
+      }
+    }
+
+    const sandboxControls = sandboxMode ? `
+      <div style="display:flex;justify-content:center;gap:4px;margin-top:6px;">
+        <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:11px;" onclick="adjustCustomSeat(${idx}, -1)">−</button>
+        <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:11px;" onclick="adjustCustomSeat(${idx}, 1)">+</button>
+      </div>
+    ` : '';
+
+    return `
+      <div style="background:${bg};border:2px solid ${border};border-radius:var(--radius-sm);padding:8px 4px;text-align:center;transition:all 0.2s;">
+        <div style="font-weight:800;font-size:13px;">${s.time}</div>
+        <div style="font-size:11px;color:var(--text-muted);margin:2px 0;">${s.free} seat${s.free === 1 ? '' : 's'}</div>
+        <div style="font-size:10px;font-weight:700;color:${tagColor};">${tag}</div>
+        ${sandboxControls}
+      </div>
+    `;
+  }).join('');
+
+  if (total === 0) {
+    $('greedy').innerHTML = `<div style="padding:12px;text-align:center;color:var(--text-muted);background:var(--bg-subtle);border-radius:var(--radius-sm);">No waiting applicants found for this centre and date.</div>`;
+    return;
+  }
+
+  $('greedy').innerHTML = `
+    <table>
+      <tr><th>Applicant</th><th>Category</th><th>Requested</th><th>Assigned Slot</th></tr>
+      ${steps.map((s, idx) => {
+        const isCurrent = idx === activeRowIdx;
+        const statusHtml = s.assigned
+          ? `<span style="color:#059669;font-weight:700;">✓ ${s.assigned} (${s.distance === 0 ? 'exact' : s.distance + ' away'})</span>`
+          : `<span style="color:#ef4444;font-weight:700;">✕ No Free Slot</span>`;
+        return `
+          <tr onclick="inspectGreedyRow(${idx})" style="cursor:pointer;${isCurrent ? 'background:#eff6ff;outline:2px solid #3b82f6;' : ''}">
+            <td>#${s.id} ${esc(s.name)}</td>
+            <td>${esc(s.licenseType)}</td>
+            <td>${s.preferred}</td>
+            <td>${statusHtml}</td>
+          </tr>
+        `;
+      }).join('')}
+    </table>
+  `;
 }
 
-$('bfsStart').onchange = async () => {
-  try {
-    const g = await api('/api/dsa/bfs?start=' + encodeURIComponent($('bfsStart').value));
-    showGraph(g);
-  } catch (e) {
-    toast(e.message);
+function inspectGreedyRow(idx) {
+  activeRowIdx = idx;
+  renderGreedyInteractive();
+}
+
+async function adjustCustomSeat(slotIdx, delta) {
+  if (!customSeats) customSeats = greedyData.slots.map(s => s.free);
+  customSeats[slotIdx] = Math.max(0, Math.min(meta.capacity, customSeats[slotIdx] + delta));
+  await runWaitlistMatcher(true);
+}
+
+async function runWaitlistMatcher(keepSandbox = false) {
+  if (!keepSandbox) {
+    sandboxMode = false;
+    customSeats = null;
+    $('algoSandboxBtn').textContent = '🧪 Try Custom Seats';
+  }
+  const selVal = $('algoApplicantSelect').value;
+  let q = `?rto=${encodeURIComponent($('algoRto').value)}&date=${$('algoDate').value}`;
+  if (selVal && selVal !== 'all') q += '&applicantId=' + encodeURIComponent(selVal);
+  if (sandboxMode && customSeats) q += '&free=' + customSeats.join(',');
+
+  greedyData = await api('/api/algorithms/greedy' + q);
+  if (greedyData.rto) $('algoRto').value = greedyData.rto;
+  if (greedyData.date) $('algoDate').value = greedyData.date;
+  if (sandboxMode && !customSeats) customSeats = greedyData.slots.map(s => s.free);
+  activeRowIdx = 0;
+
+  $('algoNote').classList.remove('hidden');
+  $('algoNote').innerHTML = sandboxMode
+    ? `<b>Custom Seat Sandbox:</b> Use the <b>+ / −</b> buttons on any time slot below to change free seats and watch how assignments update immediately.`
+    : `<b>${esc(greedyData.rto)} (${greedyData.date}):</b> ${esc(greedyData.note)}`;
+
+  $('applyAlloc').disabled = !(greedyData.placed > 0 && !sandboxMode);
+  renderGreedyInteractive();
+}
+
+$('algoApplicantSelect').onchange = () => {
+  selectedWaitingId = $('algoApplicantSelect').value;
+  const item = waitingItems.find(x => String(x.id) === String(selectedWaitingId));
+  if (item) {
+    $('algoRto').value = item.rto;
+    $('algoDate').value = item.date;
+  }
+  renderWaitingLobby();
+};
+
+$('algoRun').onclick = () => runWaitlistMatcher(false).catch(e => toast(e.message));
+$('algoRto').onchange = $('algoDate').onchange = () => {
+  selectedWaitingId = 'all';
+  if ($('algoApplicantSelect').querySelector('option[value="all"]')) $('algoApplicantSelect').value = 'all';
+  renderWaitingLobby();
+  runWaitlistMatcher(false).catch(e => toast(e.message));
+};
+
+$('algoSandboxBtn').onclick = () => {
+  sandboxMode = !sandboxMode;
+  if (sandboxMode) {
+    customSeats = greedyData ? greedyData.slots.map(s => s.free) : [0, 0, 0, 1, 1, 0];
+    $('algoSandboxBtn').textContent = '↩ Back to Live Seats';
+    runWaitlistMatcher(true).catch(e => toast(e.message));
+  } else {
+    customSeats = null;
+    $('algoSandboxBtn').textContent = '🧪 Try Custom Seats';
+    runWaitlistMatcher(false).catch(e => toast(e.message));
   }
 };
 
-$('dfsRun').onclick = async () => {
+$('applyAlloc').onclick = async () => {
+  const selVal = $('algoApplicantSelect').value;
+  const label = (selVal && selVal !== 'all') ? `applicant #${selVal}` : 'matched waiting applicants';
+  if (!confirm(`Confirm the assigned slot for ${label} now?`)) return;
   try {
-    const d = await api('/api/dsa/dfs?start=' + encodeURIComponent($('dfsStart').value));
-    $('routeProdOut').innerHTML = `Route Path: <b>${d.order.join(' → ')}</b> (${d.complexity})`;
-  } catch (e) {
-    toast(e.message);
-  }
-};
-
-$('exprBtn').onclick = async () => {
-  try {
-    const res = await api('/api/dsa/expression?expr=' + encodeURIComponent($('expr').value));
-    $('exprProdOut').innerHTML = `Formula: <b>${res.expression}</b> → Computed Service Fee: <b>₹ ${res.result}</b>`;
-  } catch (e) {
-    $('exprProdOut').innerHTML = `<span style="color:var(--rose);">Error evaluating: ${esc(e.message)}</span>`;
-  }
-};
-
-$('cmpBtn').onclick = async () => {
-  try {
-    const c = await api('/api/compare?key=' + $('cmpKey').value);
-    $('cmpOut').innerHTML = `
-      <table style="margin-top:12px;">
-        <thead>
-          <tr>
-            <th>Algorithm</th>
-            <th>Comparisons</th>
-            <th>Moves</th>
-            <th>Time (ms)</th>
-            <th>Complexity</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><b>Merge Sort (Recommended)</b></td>
-            <td>${c.merge.comparisons}</td>
-            <td>${c.merge.moves}</td>
-            <td>${c.merge.millis.toFixed(3)}</td>
-            <td>${esc(c.merge.complexity)}</td>
-          </tr>
-          <tr>
-            <td><b>Insertion Sort</b></td>
-            <td>${c.insertion.comparisons}</td>
-            <td>${c.insertion.moves}</td>
-            <td>${c.insertion.millis.toFixed(3)}</td>
-            <td>${esc(c.insertion.complexity)}</td>
-          </tr>
-          <tr>
-            <td><b>Linear Search (Worst)</b></td>
-            <td>${c.linearSearchWorst}</td>
-            <td>—</td>
-            <td>—</td>
-            <td>O(n)</td>
-          </tr>
-          <tr>
-            <td><b>Binary Search (Worst)</b></td>
-            <td>${c.binarySearchWorst}</td>
-            <td>—</td>
-            <td>—</td>
-            <td>O(log n)</td>
-          </tr>
-        </tbody>
-      </table>
-    `;
+    const body = {rto: $('algoRto').value, date: $('algoDate').value};
+    if (selVal && selVal !== 'all') body.applicantId = selVal;
+    const j = await post('/api/algorithms/allocate', body);
+    toast(j.message);
+    await loadDashboard();
   } catch (e) {
     toast(e.message);
   }
 };
 
 /* =========================================================================
-   PAGE: APPLICANT DIRECTORY & RECORDS
+   ADMIN PAGE 2: APPLICANT DIRECTORY (Linked List + Search + Sort + Speed Check)
    ========================================================================= */
 async function loadRecords() {
   records = await api('/api/applicants');
   renderRows(records);
   info('');
+  $('cmpOut').classList.add('hidden');
 }
 
 function info(html) {
@@ -1062,13 +884,9 @@ function renderRows(list) {
       <td><span class="status ${a.status}">${a.status}</span></td>
       <td>
         <div style="display:flex;gap:6px;">
-          ${a.status === 'CONFIRMED' || a.status === 'WAITING' ? `
-            <button class="btn btn-danger btn-sm" data-act="cancel" data-id="${a.id}">Cancel</button>
-          ` : ''}
-          ${isAdmin ? `
-            <button class="btn btn-ghost btn-sm" data-act="edit" data-id="${a.id}">Edit</button>
-            <button class="btn btn-danger btn-sm" data-act="delete" data-id="${a.id}">Delete</button>
-          ` : ''}
+          ${a.status === 'CONFIRMED' || a.status === 'WAITING' ? `<button class="btn btn-danger btn-sm" data-act="cancel" data-id="${a.id}">Cancel</button>` : ''}
+          <button class="btn btn-ghost btn-sm" data-act="edit" data-id="${a.id}">Edit</button>
+          <button class="btn btn-danger btn-sm" data-act="delete" data-id="${a.id}">Delete</button>
         </div>
       </td>
     </tr>
@@ -1098,18 +916,14 @@ async function cancelBooking(id) {
 async function deleteApplicant(id) {
   if (!confirm('Permanently delete applicant #' + id + '?')) return;
   try {
-    const j = await api('/api/applicants', {
-      method: 'DELETE',
-      body: JSON.stringify({id})
-    });
-    toast('Applicant record removed.' + (j.promoted && j.promoted.length ? ' ' + j.promoted.length + ' waitlist applicant(s) promoted!' : ''));
+    const j = await api('/api/applicants', {method: 'DELETE', body: JSON.stringify({id})});
+    toast('Applicant deleted.' + (j.promoted && j.promoted.length ? ' ' + j.promoted.length + ' waiting applicant(s) confirmed!' : ''));
     await loadRecords();
   } catch (err) {
     toast(err.message);
   }
 }
 
-/* Edit / Add Modal */
 function openEdit(id) {
   const a = records.find(x => x.id === id);
   if (!a) return;
@@ -1136,192 +950,317 @@ $('eCancel').onclick = () => $('editDlg').close();
 
 $('editForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const body = {
-    name: $('eName').value.trim(),
-    phone: $('ePhone').value.trim(),
-    licenseType: $('eLicense').value
-  };
+  const body = {name: $('eName').value.trim(), phone: $('ePhone').value.trim(), licenseType: $('eLicense').value};
   try {
-    if (editingId) {
-      await api('/api/applicants', {method: 'PUT', body: JSON.stringify({id: editingId, ...body})});
-    } else {
-      await post('/api/applicants', body);
-    }
+    if (editingId) await api('/api/applicants', {method: 'PUT', body: JSON.stringify({id: editingId, ...body})});
+    else await post('/api/applicants', body);
     $('editDlg').close();
-    toast(editingId ? 'Applicant updated.' : 'Applicant registered.');
+    toast(editingId ? 'Applicant updated.' : 'Applicant added.');
     await loadRecords();
   } catch (err) {
     say($('eMsg'), err.message, 'err');
   }
 });
 
-/* Search */
+// Search: Full Name -> Binary Search; Booking ID / Phone -> Linear Search
 $('searchBtn').onclick = doSearch;
 $('search').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
 $('searchClear').onclick = () => { $('search').value = ''; loadRecords(); };
 
 async function doSearch() {
   const q = $('search').value.trim();
-  if (!q) return toast('Type something to search for.');
+  if (!q) return toast('Enter a value to search for.');
+  const field = $('searchField').value;
   try {
-    const r = await api(`/api/search?mode=${$('searchMode').value}&field=${$('searchField').value}&q=${encodeURIComponent(q)}`);
+    const r = await api(`/api/search?field=${field}&q=${encodeURIComponent(q)}`);
     renderRows(r.matches);
-    info(`Search for "${esc(r.query)}" in ${esc(r.field)}: <b>${r.matches.length}</b> result(s) found via <b>${esc(r.mode.toUpperCase())}</b> (${esc(r.complexity)}).`);
+    const label = field === 'name' ? 'Applicant Name' : field === 'id' ? 'Booking ID' : 'Phone Number';
+    info(`Found <b>${r.matches.length}</b> matching record(s) for "${esc(r.query)}" by ${label} (${r.comparisons} record check${r.comparisons === 1 ? '' : 's'}).`);
   } catch (err) {
     toast(err.message);
   }
 }
 
-/* Sort */
+// Sort: Merge Sort
 $('sortBtn').onclick = async () => {
   try {
-    const r = await api(`/api/sort?key=${$('sortKey').value}&algo=${$('sortAlgo').value}&order=asc`);
+    const r = await api(`/api/sort?key=${$('sortKey').value}&algo=merge&order=asc`);
     records = r.records;
     renderRows(records);
-    info(`Sorted by ${esc(r.key)} using ${esc(r.algorithm.toUpperCase())}: ${records.length} records processed in ${r.millis.toFixed(3)} ms.`);
+    info(`Sorted <b>${records.length}</b> record(s) in ${r.millis.toFixed(3)} ms.`);
   } catch (err) {
     toast(err.message);
   }
 };
 
-/* =========================================================================
-   PAGE: SMART APPOINTMENT SCHEDULING (Admin)
-   ========================================================================= */
-async function initAlgoPage() {
-  const all = await api('/api/applicants');
-  const w = all.find(a => a.status === 'WAITING');
-  if (w) {
-    $('algoRto').value = w.rto;
-    $('algoDate').value = w.date;
-  }
-  await runAlgo('all');
-}
-
-const stepList = steps => `
-  <table>
-    <tr><th>Applicant</th><th>Category</th><th>Requested</th><th>Allocated Slot</th></tr>
-    ${steps.map(s => `
-      <tr>
-        <td>#${s.id < 0 ? 'N/A' : s.id} ${esc(s.name)}</td>
-        <td>${esc(s.licenseType)}</td>
-        <td>${s.preferred}</td>
-        <td>${s.assigned ? '<span style="color:#059669;font-weight:700;">' + s.assigned + '</span>' : '<span style="color:#ef4444;font-weight:700;">Unassigned</span>'}</td>
-      </tr>
-    `).join('')}
-  </table>
-`;
-
-async function runAlgo(which) {
-  const q = `?rto=${encodeURIComponent($('algoRto').value)}&date=${$('algoDate').value}`;
-  const names = which === 'all' ? ['greedy', 'dp', 'backtrack'] : [which];
-
-  for (const n of names) {
-    const r = await api('/api/algorithms/' + n + q);
-    $('algoNote').classList.remove('hidden');
-    $('algoNote').innerHTML = `<b>${r.source === 'live' ? 'Live State' : 'Sample Simulation'}:</b> ${esc(r.note)} · Centre: <b>${esc(r.rto)}</b>, Date: <b>${r.date}</b>. Free capacity: ${r.slots.map(s => s.time + '=' + s.free).join(' · ')}.`;
-
-    if (n === 'greedy') {
-      $('greedy').innerHTML = stepList(r.steps) + `<div style="margin-top:8px;">Placed ${r.placed} of ${r.total} waiting applicants.</div>`;
-    }
-    if (n === 'dp') {
-      $('dp').innerHTML = r.feasible
-        ? `<div style="color:#059669;font-weight:700;">Minimum slots needed: ${r.minSlots} (${r.chosenSlots.join(', ')}) for ${r.demand} applicant(s).</div>`
-        : `<div style="color:#ef4444;font-weight:700;">Insufficient capacity for ${r.demand} applicant(s).</div>`;
-    }
-    if (n === 'backtrack') {
-      lastBacktrack = r;
-      $('backtrack').innerHTML = r.solved
-        ? stepList(r.steps) + `<div style="margin-top:8px;">Valid arrangement computed (Constraint resolutions: ${r.backtracks}).</div>`
-        : `<div style="color:#ef4444;font-weight:700;">No valid collision-free arrangement exists.</div>`;
-      $('applyAlloc').disabled = !(r.solved && r.source === 'live');
-    }
-  }
-}
-
-$('algoRun').onclick = () => runAlgo('all').catch(e => toast(e.message));
-document.querySelectorAll('button[data-algo]').forEach(b => {
-  b.onclick = () => runAlgo(b.dataset.algo).catch(e => toast(e.message));
-});
-$('algoRto').onchange = $('algoDate').onchange = () => runAlgo('all').catch(e => toast(e.message));
-
-$('applyAlloc').onclick = async () => {
-  if (!confirm('Promote waiting applicants to the computed arrangement now?')) return;
+// Conceptual Speed Check
+$('cmpBtn').onclick = async () => {
   try {
-    const j = await post('/api/algorithms/allocate', {
-      rto: $('algoRto').value,
-      date: $('algoDate').value
-    });
-    toast(j.message);
-    await runAlgo('all');
+    const c = await api('/api/compare?key=' + $('sortKey').value);
+    const box = $('cmpOut');
+    box.classList.remove('hidden');
+    box.innerHTML = `
+      <table>
+        <thead>
+          <tr><th>Operation</th><th>Record Checks</th><th>Time Taken</th><th>Efficiency Summary</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><b>Directory Sorting (${c.n} records)</b></td><td>${c.merge.comparisons} checks</td><td>${c.merge.millis.toFixed(3)} ms</td><td>Consistent speed as records grow</td></tr>
+          <tr><td><b>Full Name Search (Sorted Lookup)</b></td><td>Up to ${c.binarySearchWorst} check(s)</td><td>—</td><td>Very fast — halves remaining records each step</td></tr>
+          <tr><td><b>Booking ID / Phone Search (Direct Scan)</b></td><td>Up to ${c.linearSearchWorst} check(s)</td><td>—</td><td>Scans records one by one from start to end</td></tr>
+        </tbody>
+      </table>
+    `;
   } catch (e) {
     toast(e.message);
   }
 };
 
 /* =========================================================================
-   PAGE: SMART SERVICE LAB (Analytics)
+   ADMIN PAGE 3: CENTRES & TOOLS (Slots + Binary Tree + Graph BFS + Fee Calc)
    ========================================================================= */
-async function loadSmart() {
-  await renderCrowdChart();
+const centreMeta = {
+  'Bengaluru Central RTO': { zone: 'HEADQUARTERS', code: 'KA-01', desc: 'Central Administrative Hub', hq: true },
+  'Yeshwanthpur RTO': { zone: 'NORTH ZONE HUB', code: 'KA-04', desc: 'Regional Track Division' },
+  'Koramangala RTO': { zone: 'SOUTH ZONE HUB', code: 'KA-05', desc: 'Automated Test Track Hub' },
+  'Indiranagar RTO': { zone: 'EAST DIVISION', code: 'KA-03', desc: 'Urban Licensing Branch' },
+  'Whitefield RTO': { zone: 'TECH HUB BRANCH', code: 'KA-53', desc: 'Satellite Testing Facility' }
+};
+
+let centreStatsMap = {};
+let activeTreeCentre = '';
+
+async function loadCentresPage() {
+  const [ops, dash] = await Promise.all([api('/api/dsa'), api('/api/dashboard'), loadSlotMgmt()]);
+  lastCentreDirectory = ops.binaryTree;
+  centreStatsMap = {};
+  (dash.perRto || []).forEach(r => { centreStatsMap[r.rto] = r; });
+  activeTreeCentre = $('mgmtRtoSelect').value || meta.rtoCentres[0];
+  renderCentreDirectory();
+  if ($('routeBfsStart').value) $('routeBfsRun').click();
+  $('exprBtn').click();
 }
 
-async function renderCrowdChart() {
+async function loadSlotMgmt() {
+  const rto = $('mgmtRtoSelect').value || meta.rtoCentres[0];
+  const date = $('mgmtDateSelect').value || addDays(meta.today, 1);
+  const grid = $('mgmtSlotGrid');
   try {
-    const data = await api('/api/slots?rto=' + encodeURIComponent($('crowdRto').value) + '&date=' + $('crowdDate').value);
-    $('crowdChart').innerHTML = data.map(s => {
-      const pct = Math.round((s.booked / meta.capacity) * 100);
-      const isLow = pct <= 33;
-      const isMed = pct > 33 && pct <= 67;
-      const cls = isLow ? 'low' : isMed ? 'medium' : 'high';
-
+    const [slots, applicants] = await Promise.all([
+      api('/api/slots?rto=' + encodeURIComponent(rto) + '&date=' + date),
+      api('/api/applicants')
+    ]);
+    grid.innerHTML = slots.map(s => {
+      const bookedInSlot = applicants.filter(a => a.status === 'CONFIRMED' && a.rto === rto && a.date === date && a.time === s.time);
+      const isFull = s.free === 0;
       return `
-        <div style="display:grid;grid-template-columns:100px 1fr 100px;align-items:center;gap:12px;margin-bottom:12px;">
-          <b>${s.time}</b>
-          <div class="congestion-meter-track" style="margin:0;">
-            <div class="congestion-meter-fill ${cls}" style="width:${Math.max(8, pct)}%"></div>
+        <div class="panel" style="margin:0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <b style="font-size:17px;">${s.time}</b>
+            <span class="badge" style="${isFull ? 'background:#fee2e2;color:#b91c1c;' : 'background:#ecfdf5;color:#059669;'}">
+              ${isFull ? 'FULL' : s.free + ' FREE'}
+            </span>
           </div>
-          <span style="font-size:12px;font-weight:700;text-align:right;">${s.booked}/${meta.capacity} Booked</span>
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">Booked: <b>${s.booked} / ${meta.capacity}</b></div>
+          ${bookedInSlot.length ? bookedInSlot.map(a => `
+            <div style="font-size:12px;padding:3px 0;display:flex;justify-content:space-between;">
+              <span>#${a.id} ${esc(a.name)}</span>
+              <small style="color:var(--text-muted);">${esc(a.licenseType)}</small>
+            </div>
+          `).join('') : '<div style="font-size:12px;color:var(--text-muted);font-style:italic;">No bookings yet.</div>'}
         </div>
       `;
     }).join('');
   } catch (e) {
-    toast(e.message);
+    grid.innerHTML = `<div class="msg err">${esc(e.message)}</div>`;
   }
 }
 
-$('crowdRefresh').onclick = renderCrowdChart;
-$('crowdRto').onchange = $('crowdDate').onchange = renderCrowdChart;
+$('mgmtRefreshBtn').onclick = loadSlotMgmt;
+$('mgmtRtoSelect').onchange = $('mgmtDateSelect').onchange = loadSlotMgmt;
 
-$('scoreBtn').onclick = async () => {
-  try {
-    const r = await api('/api/smart/slot-score?rto=' + encodeURIComponent($('crowdRto').value) + '&date=' + $('crowdDate').value);
-    $('smartResult').innerHTML = `
-      <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;">
-        ${r.slots.map(x => `
-          <div style="padding:12px;background:white;border:1px solid var(--border-light);border-radius:var(--radius-md);">
-            <b>${x.time}</b>
-            <div style="font-size:12px;color:var(--primary);">${x.score}/100 Fair Score (${x.label})</div>
-            <small style="color:var(--text-muted);">${x.free} free seats remaining</small>
-          </div>
-        `).join('')}
+function renderTreeBranch(node, orderMap) {
+  if (!node) return '';
+  const name = node.value;
+  const c = centreMeta[name] || { zone: 'REGIONAL', code: 'RTO', desc: 'Testing Centre' };
+  const stats = centreStatsMap[name] || { confirmed: 0, waiting: 0 };
+  const seq = orderMap[name] || '';
+  const isActive = activeTreeCentre === name;
+  const kids = [node.left, node.right].filter(Boolean);
+
+  return `
+    <li>
+      <div class="rto-tree-node ${c.hq ? 'hq' : ''} ${isActive ? 'active-node' : ''}"
+           onclick="selectTreeCentre('${esc(name).replace(/'/g, "\\'")}')">
+        <div class="rto-node-top">
+          <span class="badge" style="${c.hq ? 'background:#dbeafe;color:#1e40af;' : 'background:#e0e7ff;color:#4338ca;'}">${c.code} · ${c.zone}</span>
+          <span class="rto-order-dot" title="Inspection Order #${seq}">${seq}</span>
+        </div>
+        <div class="rto-node-title">${esc(name)}</div>
+        <div class="rto-node-desc">${c.desc}</div>
+        <div class="rto-node-stats">
+          <span class="rto-stat-pill confirmed">${stats.confirmed} Confirmed</span>
+          <span class="rto-stat-pill waiting">${stats.waiting} Waiting</span>
+        </div>
+      </div>
+      ${kids.length ? `<ul>${kids.map(k => renderTreeBranch(k, orderMap)).join('')}</ul>` : ''}
+    </li>
+  `;
+}
+
+function renderCentreDirectory() {
+  if (!lastCentreDirectory || !lastCentreDirectory.tree) return;
+  const orderKey = $('centreOrderSelect').value || 'preorder';
+  const orderList = lastCentreDirectory[orderKey] || [];
+  const orderMap = {};
+  orderList.forEach((name, idx) => { orderMap[name] = idx + 1; });
+
+  $('centreDirList').innerHTML = `<ul class="rto-org-tree">${renderTreeBranch(lastCentreDirectory.tree, orderMap)}</ul>`;
+
+  const labels = {
+    preorder: 'Headquarters First',
+    inorder: 'Regional Order',
+    postorder: 'Branch Centres First'
+  };
+  $('centreOrderTrail').innerHTML = `
+    <b style="color:var(--primary);">${labels[orderKey] || 'Inspection Order'}:</b>
+    ${orderList.map((name, i) => `<span><b>${i + 1}.</b> ${esc(name)}</span>`).join('<span style="color:#94a3b8;">→</span>')}
+  `;
+}
+
+function selectTreeCentre(name) {
+  activeTreeCentre = name;
+  $('mgmtRtoSelect').value = name;
+  $('routeBfsStart').value = name;
+  renderCentreDirectory();
+  loadSlotMgmt();
+  $('routeBfsRun').click();
+  toast(`Selected ${name} — slot availability and nearby centres updated.`);
+}
+
+$('centreOrderSelect').onchange = renderCentreDirectory;
+
+const graphCoords = {
+  'Yeshwanthpur RTO':      { x: 115, y: 60 },
+  'Bengaluru Central RTO': { x: 280, y: 125 },
+  'Koramangala RTO':       { x: 300, y: 228 },
+  'Indiranagar RTO':       { x: 475, y: 125 },
+  'Whitefield RTO':        { x: 645, y: 125 }
+};
+
+function renderRtoGraph(d) {
+  const adj = d.adjacency || {};
+  const dist = d.distance || {};
+  const start = d.start || (d.order && d.order[0]) || '';
+  const names = Object.keys(adj);
+
+  // Deduplicate undirected edges
+  const seenEdges = new Set();
+  const edges = [];
+  names.forEach(u => {
+    (adj[u] || []).forEach(v => {
+      const key = u < v ? `${u}||${v}` : `${v}||${u}`;
+      if (!seenEdges.has(key)) {
+        seenEdges.add(key);
+        edges.push([u, v]);
+      }
+    });
+  });
+
+  // Fallback coordinates if any unexpected centre appears
+  const getPos = (name, idx) => graphCoords[name] || { x: 120 + (idx % 3) * 230, y: 75 + Math.floor(idx / 3) * 120 };
+
+  const edgeSvg = edges.map(([u, v]) => {
+    const p1 = getPos(u, names.indexOf(u));
+    const p2 = getPos(v, names.indexOf(v));
+    const isDirect = u === start || v === start;
+    return `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}"
+                  stroke="${isDirect ? '#2563eb' : '#cbd5e1'}"
+                  stroke-width="${isDirect ? 3 : 2.2}"
+                  stroke-linecap="round" />`;
+  }).join('');
+
+  const distColor = h => h === 0 ? '#2563eb' : h === 1 ? '#059669' : h === 2 ? '#d97706' : '#64748b';
+  const distFill  = h => h === 0 ? '#eff6ff' : h === 1 ? '#ecfdf5' : h === 2 ? '#fffbeb' : '#f8fafc';
+  const distLabel = h => h === 0 ? 'Selected' : `${h} stop${h === 1 ? '' : 's'}`;
+
+  const nodeSvg = names.map((name, idx) => {
+    const p = getPos(name, idx);
+    const h = dist[name] ?? 0;
+    const c = centreMeta[name] || { code: 'RTO' };
+    const shortName = name.replace(' RTO', '');
+    const col = distColor(h);
+    const fill = distFill(h);
+    const w = 152, ht = 56;
+    const safeName = esc(name).replace(/'/g, "\\'");
+
+    return `
+      <g class="rto-graph-node-group" transform="translate(${p.x - w / 2}, ${p.y - ht / 2})"
+         onclick="selectGraphCentre('${safeName}')">
+        <rect class="node-box" width="${w}" height="${ht}" rx="10" fill="${fill}" stroke="${col}" stroke-width="${h === 0 ? 2.6 : 1.6}" />
+        <rect width="${w}" height="5" rx="3" fill="${col}" />
+        <text x="10" y="24" font-size="10" font-weight="800" fill="${col}">${esc(c.code)}</text>
+        <text x="${w - 10}" y="24" font-size="9.5" font-weight="700" fill="${col}" text-anchor="end">${distLabel(h)}</text>
+        <text x="10" y="42" font-size="11.5" font-weight="800" fill="#0f172a">${esc(shortName)}</text>
+      </g>
+    `;
+  }).join('');
+
+  $('rtoGraphCanvas').innerHTML = `
+    <svg class="rto-graph-svg" viewBox="0 0 740 270" role="img" aria-label="RTO Centre Network Map">
+      ${edgeSvg}
+      ${nodeSvg}
+    </svg>
+  `;
+
+  // Render Direct Connections Adjacency List
+  $('rtoAdjList').innerHTML = (d.order || names).map(name => {
+    const c = centreMeta[name] || { code: 'RTO' };
+    const h = dist[name] ?? 0;
+    const neighbours = adj[name] || [];
+    const col = distColor(h);
+    const safeName = esc(name).replace(/'/g, "\\'");
+    return `
+      <div class="rto-adj-row ${name === start ? 'active' : ''}" onclick="selectGraphCentre('${safeName}')">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <b style="font-size:12px;">${esc(c.code)} · ${esc(name)}</b>
+          <span class="badge" style="background:${distFill(h)};color:${col};font-size:10px;">${distLabel(h)}</span>
+        </div>
+        <div class="rto-adj-pills">
+          ${neighbours.map(n => `<span class="rto-adj-pill">↔ ${esc(n.replace(' RTO', ''))}</span>`).join('')}
+        </div>
       </div>
     `;
+  }).join('');
+
+  $('routeProdOut').innerHTML = `
+    <b style="color:var(--primary);">Closest Order from ${esc(start)}:</b>
+    ${(d.order || []).map(x => `<span><b>${esc(x)}</b> (${distLabel(dist[x] ?? 0)})</span>`).join('<span style="color:#94a3b8;">→</span>')}
+  `;
+}
+
+function selectGraphCentre(name) {
+  $('routeBfsStart').value = name;
+  $('routeBfsRun').click();
+}
+
+$('routeBfsRun').onclick = async () => {
+  try {
+    const d = await api('/api/dsa/bfs?start=' + encodeURIComponent($('routeBfsStart').value));
+    renderRtoGraph(d);
   } catch (e) {
     toast(e.message);
   }
 };
 
-$('waitBtn').onclick = async () => {
+$('routeBfsStart').onchange = () => $('routeBfsRun').click();
+
+$('exprBtn').onclick = async () => {
   try {
-    const r = await api('/api/smart/wait-time?rto=' + encodeURIComponent($('crowdRto').value) + '&date=' + $('crowdDate').value);
-    $('smartResult').innerHTML = `
-      <div style="padding:16px;background:var(--bg-subtle);border-radius:var(--radius-md);border:1px solid var(--border-light);">
-        <b>Queue Delay Forecast: ~${r.minutes} Minutes (${r.level} Congestion)</b>
-        <p style="margin:4px 0 0;font-size:13px;color:var(--text-muted);">${r.waiting} waiting applicants ahead · ${r.message}</p>
-      </div>
-    `;
+    const res = await api('/api/dsa/expression?expr=' + encodeURIComponent($('expr').value));
+    $('exprProdOut').innerHTML = `Formula: <b>${esc(res.expression)}</b> → Total Fee: <b>₹ ${res.result}</b>`;
   } catch (e) {
-    toast(e.message);
+    $('exprProdOut').innerHTML = `<span style="color:var(--rose);">Invalid formula: ${esc(e.message)}</span>`;
   }
 };
 

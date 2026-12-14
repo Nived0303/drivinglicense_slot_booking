@@ -22,13 +22,13 @@ class RtoGraph {
     Bfs bfs(String start) {
         Bfs r = new Bfs();
         if (!adj.containsKey(start)) return r;
-        Queue<String> q = new ArrayDeque<>();
-        q.add(start); r.distance.put(start, 0);
+        LinkedQueue<String> q = new LinkedQueue<>();
+        q.enqueue(start); r.distance.put(start, 0);
         while (!q.isEmpty()) {
-            String u = q.poll();
+            String u = q.dequeue();
             r.order.add(u);
             for (String v : adj.get(u)) {
-                if (!r.distance.containsKey(v)) { r.distance.put(v, r.distance.get(u) + 1); q.add(v); }
+                if (!r.distance.containsKey(v)) { r.distance.put(v, r.distance.get(u) + 1); q.enqueue(v); }
             }
         }
         return r;

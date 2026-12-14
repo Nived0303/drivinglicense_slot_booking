@@ -1,11 +1,19 @@
+
 import java.util.ArrayList;
 import java.util.List;
 
-/** Singly linked list that stores every applicant record (the main storage structure). */
+/**
+ * Singly linked list that stores every applicant record (the main storage
+ * structure).
+ */
 class ApplicantLinkedList {
     private static class Node {
-        Applicant data; Node next;
-        Node(Applicant d) { data = d; }
+        Applicant data;
+        Node next;
+
+        Node(Applicant d) {
+            data = d;
+        }
     }
 
     private Node head, tail;
@@ -14,16 +22,22 @@ class ApplicantLinkedList {
     /** Insert at the end - O(1) thanks to the tail pointer. */
     void insertLast(Applicant a) {
         Node n = new Node(a);
-        if (head == null) head = tail = n;
-        else { tail.next = n; tail = n; }
+        if (head == null)
+            head = tail = n;
+        else {
+            tail.next = n;
+            tail = n;
+        }
         size++;
     }
 
     /** Insert at the beginning - O(1). */
     void insertFirst(Applicant a) {
         Node n = new Node(a);
-        n.next = head; head = n;
-        if (tail == null) tail = n;
+        n.next = head;
+        head = n;
+        if (tail == null)
+            tail = n;
         size++;
     }
 
@@ -32,28 +46,38 @@ class ApplicantLinkedList {
         Node prev = null, cur = head;
         while (cur != null) {
             if (cur.data.id == id) {
-                if (prev == null) head = cur.next; else prev.next = cur.next;
-                if (cur == tail) tail = prev;
+                if (prev == null)
+                    head = cur.next;
+                else
+                    prev.next = cur.next;
+                if (cur == tail)
+                    tail = prev;
                 size--;
                 return true;
             }
-            prev = cur; cur = cur.next;
+            prev = cur;
+            cur = cur.next;
         }
         return false;
     }
 
     /** Find by id by walking the list - O(n). */
     Applicant findById(int id) {
-        for (Node n = head; n != null; n = n.next) if (n.data.id == id) return n.data;
+        for (Node n = head; n != null; n = n.next)
+            if (n.data.id == id)
+                return n.data;
         return null;
     }
 
     /** Traverse head -> tail and collect the records. */
     List<Applicant> toList() {
         List<Applicant> out = new ArrayList<>();
-        for (Node n = head; n != null; n = n.next) out.add(n.data);
+        for (Node n = head; n != null; n = n.next)
+            out.add(n.data);
         return out;
     }
 
-    int size() { return size; }
+    int size() {
+        return size;
+    }
 }

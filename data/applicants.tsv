@@ -1,9 +1,43 @@
 id	name	phone	licenseType	rto	date	time	status	queueSeq	username
-1001	Abhishek T	9876543210	LMV	Bengaluru Central RTO	2026-10-28	10:00	CONFIRMED	0	abhishekt_2006
+1001	Abhishek T	9876543210	LMV	Bengaluru Central RTO	2026-10-28	10:00	CANCELLED	0	abhishekt_2006
 1002	Priya Nair	9845123456	LMV	Indiranagar RTO	2026-10-28	11:00	CONFIRMED	0	priya_nair
 1003	Rahul Sharma	9731234567	LMV	Koramangala RTO	2026-10-28	14:00	CONFIRMED	0	rahul_sharma
 1004	Kavya Menon	9900112233	LMV	Yeshwanthpur RTO	2026-10-28	09:00	CONFIRMED	0	kavya_menon
 1005	Vikram Reddy	9123456789	LMV	Whitefield RTO	2026-10-28	15:00	CONFIRMED	0	vikram_reddy
 1006	Ananya Rao	9880011223	LMV	Bengaluru Central RTO	2026-10-28	10:00	CONFIRMED	0	ananya_rao
 1007	Siddharth Iyer	9448877665	LMV	Bengaluru Central RTO	2026-10-28	10:00	CONFIRMED	0	siddharth_iyer
-1008	Deepak Verma	9332211004	LMV	Bengaluru Central RTO	2026-10-28	10:00	WAITING	1	deepak_verma
+1008	Deepak Verma	9332211004	LMV	Bengaluru Central RTO	2026-10-28	10:00	CONFIRMED	0	deepak_verma
+1009	abhishek t	8590031183	LMV	Bengaluru Central RTO	2026-11-19	14:00	CANCELLED	0	applicant
+1010	abhishek ts	8590031182	LMV	Bengaluru Central RTO	2026-11-19	14:00	CANCELLED	0	applicant
+1011	Arjun Nair	9845001011	LMV	Bengaluru Central RTO	2026-11-19	09:00	CONFIRMED	0	arjun_nair
+1012	Meera Krishnan	9845001012	MCWG	Bengaluru Central RTO	2026-11-19	09:00	CONFIRMED	0	meera_k
+1013	Rohan Deshmukh	9845001013	Transport	Bengaluru Central RTO	2026-11-19	09:00	CONFIRMED	0	rohan_d
+1014	Sneha Kulkarni	9845001014	LMV	Bengaluru Central RTO	2026-11-19	10:00	CONFIRMED	0	sneha_k
+1015	Karthik Gowda	9845001015	MCWG	Bengaluru Central RTO	2026-11-19	10:00	CONFIRMED	0	karthik_g
+1016	Divya Shetty	9845001016	Transport	Bengaluru Central RTO	2026-11-19	10:00	CONFIRMED	0	divya_s
+1017	Nikhil Bhat	9845001017	LMV	Bengaluru Central RTO	2026-11-19	11:00	CONFIRMED	0	nikhil_b
+1018	Pooja Hegde	9845001018	MCWG	Bengaluru Central RTO	2026-11-19	11:00	CONFIRMED	0	pooja_h
+1019	Varun Joshi	9845001019	LMV	Bengaluru Central RTO	2026-11-19	12:00	CONFIRMED	0	varun_j
+1020	Aditi Sharma	9845001020	LMV	Bengaluru Central RTO	2026-11-19	10:00	WAITING	2	aditi_s
+1021	Suresh Babu	9845001021	Transport	Bengaluru Central RTO	2026-11-19	10:00	WAITING	3	suresh_b
+1022	Lakshmi Menon	9845001022	LMV	Indiranagar RTO	2026-11-19	11:00	CONFIRMED	0	lakshmi_m
+1023	Harish Kumar	9845001023	MCWG	Indiranagar RTO	2026-11-19	11:00	CONFIRMED	0	harish_k
+1024	Neha Patil	9845001024	LMV	Indiranagar RTO	2026-11-19	11:00	CONFIRMED	0	neha_p
+1025	Manoj Rao	9845001025	LMV	Indiranagar RTO	2026-11-19	09:00	CONFIRMED	0	manoj_r
+1026	Aishwarya Iyer	9845001026	LMV	Bengaluru Central RTO	2026-11-20	10:00	CONFIRMED	0	aishwarya_i
+1027	Pranav Verma	9845001027	Transport	Bengaluru Central RTO	2026-11-20	10:00	CONFIRMED	0	pranav_v
+1028	Ritu Saxena	9845001028	MCWG	Bengaluru Central RTO	2026-11-20	10:00	CONFIRMED	0	ritu_s
+1029	Gaurav Singh	9845001029	LMV	Bengaluru Central RTO	2026-11-20	14:00	CONFIRMED	0	gaurav_s
+1030	Shruti Das	9845001030	MCWG	Bengaluru Central RTO	2026-11-20	14:00	CONFIRMED	0	shruti_d
+1031	Tarun Malhotra	9845001031	LMV	Bengaluru Central RTO	2026-11-20	14:00	CONFIRMED	0	tarun_m
+1032	Kiran Nayak	9845001032	LMV	Bengaluru Central RTO	2026-11-20	11:00	CONFIRMED	0	kiran_n
+1033	Rakesh Pillai	9845001033	LMV	Bengaluru Central RTO	2026-11-20	14:00	WAITING	4	rakesh_p
+1034	Bhavna Reddy	9845001034	LMV	Koramangala RTO	2026-11-20	09:00	CONFIRMED	0	bhavna_r
+1035	Chetan Murthy	9845001035	Transport	Koramangala RTO	2026-11-20	09:00	CONFIRMED	0	chetan_m
+1036	Swati Jain	9845001036	MCWG	Koramangala RTO	2026-11-20	09:00	CONFIRMED	0	swati_j
+1037	Dinesh Kamath	9845001037	LMV	Koramangala RTO	2026-11-20	12:00	CONFIRMED	0	dinesh_k
+1038	Anjali Bose	9845001038	MCWG	Koramangala RTO	2026-11-20	12:00	CONFIRMED	0	anjali_b
+1039	niv	8590031187	LMV	Bengaluru Central RTO	2026-11-19	11:00	CANCELLED	0	applicant
+1040	ramu	9898989898	LMV	Yeshwanthpur RTO	2026-11-19	09:00	CANCELLED	0	applicant
+1041	ramu	9898989896	LMV	Bengaluru Central RTO	2026-11-19	11:00	CANCELLED	0	applicant
+1042	prasad	0909090909	LMV	Bengaluru Central RTO	2026-11-19	11:00	CANCELLED	0	applicant

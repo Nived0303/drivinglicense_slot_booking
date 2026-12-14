@@ -1,6 +1,6 @@
 import java.util.*;
 
-/** Merge sort and insertion sort over applicant records, counting comparisons. */
+/** Merge sort over applicant records, counting comparisons. */
 class Sorting {
     static class Result {
         List<Applicant> sorted; long comparisons; long moves; double millis; String algorithm;
@@ -46,23 +46,5 @@ class Sorting {
         while (i <= mid) { tmp[t++] = a[i++]; k.mv++; }
         while (j <= hi)  { tmp[t++] = a[j++]; k.mv++; }
         for (int x = lo; x <= hi; x++) a[x] = tmp[x];
-    }
-
-    static Result insertionSort(List<Applicant> in, Comparator<Applicant> c) {
-        Result r = new Result(); r.algorithm = "insertion";
-        Applicant[] a = in.toArray(new Applicant[0]);
-        Counter k = new Counter();
-        long t0 = System.nanoTime();
-        for (int i = 1; i < a.length; i++) {
-            Applicant key = a[i]; int j = i - 1;
-            while (j >= 0) {
-                k.cmp++;
-                if (c.compare(a[j], key) > 0) { a[j + 1] = a[j]; k.mv++; j--; } else break;
-            }
-            a[j + 1] = key;
-        }
-        r.millis = (System.nanoTime() - t0) / 1e6;
-        r.sorted = new ArrayList<>(Arrays.asList(a)); r.comparisons = k.cmp; r.moves = k.mv;
-        return r;
     }
 }

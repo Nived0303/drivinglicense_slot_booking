@@ -15,13 +15,13 @@ class BinaryTree {
         Node n = new Node(v);
         size++;
         if (root == null) { root = n; return; }
-        Queue<Node> q = new ArrayDeque<>();
-        q.add(root);
+        LinkedQueue<Node> q = new LinkedQueue<>();
+        q.enqueue(root);
         while (!q.isEmpty()) {
-            Node c = q.poll();
+            Node c = q.dequeue();
             if (c.left == null) { c.left = n; return; }
             if (c.right == null) { c.right = n; return; }
-            q.add(c.left); q.add(c.right);
+            q.enqueue(c.left); q.enqueue(c.right);
         }
     }
 
